@@ -1,6 +1,6 @@
 """Commands:
 
-    python -m mfpm plan [--amount 25000]                     what to buy this month
+    python -m mfpm plan [--amount 20000]                     what to buy this month
     python -m mfpm confirm 2027-01 --on 2027-01-05           record that month's plan as bought
     python -m mfpm record gold 119788 buy 5000 --on 2027-01-05 [--units 133.5]
     python -m mfpm choose midcap 147622                      use this fund for future purchases

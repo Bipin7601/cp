@@ -116,3 +116,25 @@ def test_goal_year_reminder_starts_five_years_before():
     cfg = config.load() | {"goal_year": 2035}
     p = lambda month: dict(month=month, priced_on="", amount=0, buys=[], values={k: 0 for k in cfg["sleeves"]}, drift=[], recorded=False, score=None)
     assert "2035" not in report.monthly(p("2029-12"), cfg) and "2035" in report.monthly(p("2030-01"), cfg)
+
+
+def test_parallel_lookups_never_read_a_half_written_cache_file(monkeypatch, tmp_path):
+    """The first scheduled run crashed on this: one lookup read a page another was still saving."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from types import SimpleNamespace
+
+    body = {"data": [dict(name=f"Fund {i}", ter=0.5) for i in range(4000)]}
+    monkeypatch.setattr(amfi, "CACHE", tmp_path)
+    monkeypatch.setattr(amfi, "_call", lambda *a, **k: SimpleNamespace(json=lambda: body))
+    gate = Barrier(8)
+
+    def lookups(_):
+        for page in range(25):
+            gate.wait(10)
+            for _ in range(3):
+                assert amfi._ter_page.__wrapped__("12-2026", page) == body
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lookups, range(8)))
+    assert len(list(tmp_path.iterdir())) == 25      # no temporary files left behind

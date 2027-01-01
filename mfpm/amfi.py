@@ -5,11 +5,14 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
+from threading import get_ident
 
 import requests
 
@@ -30,6 +33,14 @@ _http.headers["User-Agent"] = "Mozilla/5.0 (personal portfolio tool)"
 
 _NON_GROWTH_RE = re.compile(r"idcw|dividend|income dist|payout|bonus", re.I)
 _NAVALL_SECTION_RE = re.compile(r"^(Open Ended|Close Ended|Interval Fund|Scheme Code)", re.I)
+
+
+def _save(file: Path, text: str) -> None:
+    """Lookups run in parallel, so a cache file must appear complete or not at all."""
+    CACHE.mkdir(exist_ok=True)
+    tmp = file.with_name(f"{file.name}.{os.getpid()}-{get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(file)
 
 
 def _call(method: str, url: str, retries: int = 4, timeout: int = 60, **kw) -> requests.Response:
@@ -177,8 +188,7 @@ def _ter_page(month: str, page: int) -> dict:
         raise DataError("AMFI's cost list returned something unreadable. Try again later.") from e
     if not body.get("data"):
         raise DataError(f"AMFI has no cost data for {month}.")
-    CACHE.mkdir(exist_ok=True)
-    saved.write_text(json.dumps(body), encoding="utf-8")
+    _save(saved, json.dumps(body))
     return body
 
 
@@ -218,8 +228,7 @@ def _ter_fallback(on: date, kind: str = "ter") -> dict[str, float]:
     parsed = parse_ter_fallback_csv(text, kind=kind)
     if not parsed:
         raise DataError("Fallback TER CSV is empty or its format has changed.")
-    CACHE.mkdir(exist_ok=True)
-    saved.write_text(text, encoding="utf-8")
+    _save(saved, text)
     return parsed
 
 
@@ -319,9 +328,5 @@ def history(code: int) -> list[tuple[date, float]]:
         known.update(recent(last, until).get(code, []))
     out = sorted(known.items())
     if use_disk_cache:
-        CACHE.mkdir(exist_ok=True)
-        cache_file.write_text(
-            json.dumps({"until": until.isoformat(), "data": [[d.isoformat(), n] for d, n in out]}),
-            encoding="utf-8",
-        )
+        _save(cache_file, json.dumps({"until": until.isoformat(), "data": [[d.isoformat(), n] for d, n in out]}))
     return out

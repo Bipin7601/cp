@@ -61,13 +61,13 @@ def world(monkeypatch, tmp_path):
 
 def test_first_month_then_confirm_then_second_plan(world):
     p = world["m"]().plan()
-    assert {b["sleeve"]: b["code"] for b in p["buys"]} == CODES and sum(b["amount"] for b in p["buys"]) == 25000
+    assert {b["sleeve"]: b["code"] for b in p["buys"]} == CODES and sum(b["amount"] for b in p["buys"]) == world["cfg"]["monthly_amount"]
     assert p["score"] is None
     world["m"]().confirm("2027-01", DAY)
     with pytest.raises(DataError, match="already recorded"):
         world["m"]().confirm("2027-01", DAY)
     q = world["m"]().plan()
-    assert q["recorded"] and sum(q["values"].values()) == pytest.approx(25000, rel=1e-3)
+    assert q["recorded"] and sum(q["values"].values()) == pytest.approx(world["cfg"]["monthly_amount"], rel=1e-3)
     assert not any(b["new"] for b in q["buys"])
     assert "already recorded" in report.monthly(q, world["cfg"])
 

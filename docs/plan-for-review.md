@@ -5,7 +5,7 @@ live 31 December 2026 outputs, and verified post-tax replay results.
 
 ## 1. Confirmed investor profile
 
-- Contribution: ₹25,000/month (Direct Plan, Growth option, non-Demat SOA via MFCentral / Kuvera / Groww / AMC).
+- Contribution: ₹20,000/month (Direct Plan, Growth option, non-Demat SOA via MFCentral / Kuvera / Groww / AMC).
 - Risk appetite & horizon: medium to high, 7–10+ year horizon, 30% income tax slab.
 - Zero paid APIs, zero broker login, zero automated order placement.
 
@@ -13,11 +13,11 @@ live 31 December 2026 outputs, and verified post-tax replay results.
 
 | Category | Target | Per month | Type | Tax class |
 |---|---|---|---|---|
-| Nifty 50 index | 45% | ₹11,300 | index fund | equity (12m LTCG, 12.5%) |
-| Nifty Midcap 150 index | 25% | ₹6,200 | index fund | equity (12m LTCG, 12.5%) |
-| Small cap (active) | 10% | ₹2,500 | active (`cheapest` within size cap) | equity (12m LTCG, 12.5%) |
-| Gold | 10% | ₹2,500 | gold fund of fund | gold (24m LTCG, 12.5%) |
-| Arbitrage (defensive) | 10% | ₹2,500 | arbitrage (`arbitrage`) | equity (12m LTCG, 12.5%) |
+| Nifty 50 index | 45% | ₹9,000 | index fund | equity (12m LTCG, 12.5%) |
+| Nifty Midcap 150 index | 25% | ₹5,000 | index fund | equity (12m LTCG, 12.5%) |
+| Small cap (active) | 10% | ₹2,000 | active (`cheapest` within size cap) | equity (12m LTCG, 12.5%) |
+| Gold | 10% | ₹2,000 | gold fund of fund | gold (24m LTCG, 12.5%) |
+| Arbitrage (defensive) | 10% | ₹2,000 | arbitrage (`arbitrage`) | equity (12m LTCG, 12.5%) |
 
 ## 3. Live verified output (31 December 2026 prices)
 
@@ -25,11 +25,11 @@ Run via `python -m mfpm plan` and `python -m mfpm audit`:
 
 | Category | Fund (Direct plan, Growth) | AMFI code | Amount | Why selected |
 |---|---|---|---|---|
-| Nifty 50 index | Navi Nifty 50 Index Fund | 149039 | ₹11,300 | 0.18%/yr shortfall (stability/AUM tie-break), AUM ₹4,449 Cr |
-| Midcap 150 index | Motilal Oswal Nifty Midcap 150 Index Fund | 147622 | ₹6,200 | 0.22%/yr shortfall, AUM ₹4,284 Cr, 0% overlap with Nifty 50 |
-| Small cap (active) | Invesco India Small Cap Fund | 145137 | ₹2,500 | lowest cost of 9 eligible, TER 0.62%, AUM ₹20,889 Cr |
-| Gold | SBI Gold Fund | 119788 | ₹2,500 | 1.17%/yr shortfall, AUM ₹14,601 Cr |
-| Arbitrage (defensive) | Invesco India Arbitrage Fund | 120401 | ₹2,500 | 3Y/5Y net 7.39%/yr, SEBI BER 0.34%, AUM ₹35,645 Cr |
+| Nifty 50 index | Navi Nifty 50 Index Fund | 149039 | ₹9,000 | 0.18%/yr shortfall (stability/AUM tie-break), AUM ₹4,449 Cr |
+| Midcap 150 index | Motilal Oswal Nifty Midcap 150 Index Fund | 147622 | ₹5,000 | 0.22%/yr shortfall, AUM ₹4,284 Cr, 0% overlap with Nifty 50 |
+| Small cap (active) | Invesco India Small Cap Fund | 145137 | ₹2,000 | lowest cost of 9 eligible, TER 0.62%, AUM ₹20,889 Cr |
+| Gold | SBI Gold Fund | 119788 | ₹2,000 | 1.17%/yr shortfall, AUM ₹14,601 Cr |
+| Arbitrage (defensive) | Invesco India Arbitrage Fund | 120401 | ₹2,000 | 3Y/5Y net 7.39%/yr, SEBI BER 0.34%, AUM ₹35,645 Cr |
 
 **Live audit highlights (`python -m mfpm audit`):**
 - **AMC concentration:** Navi 45.0% (single-sleeve core), Motilal Oswal 25.0%, Invesco 20.0% (under 35% cap), SBI 10.0%.
@@ -38,17 +38,17 @@ Run via `python -m mfpm plan` and `python -m mfpm audit`:
 
 ## 4. Verified post-tax historical replay (`python -m mfpm backtest --years 7`)
 
-Live replay across the shared history window (`2021-08-05` to `2026-12-31`, 65 months, ₹16,25,000 invested,
+Live replay across the shared history window (`2021-08-05` to `2026-12-31`, 65 months, ₹13,00,000 invested,
 including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and terminal liquidation tax):
 
 | | Pre-tax value | Pre-tax XIRR | Post-tax value | Post-tax XIRR |
 |---|---|---|---|---|
-| 5-fund 80/10/10 plan | ₹22,78,752 | 12.4% a year | ₹22,39,440 | 11.8% a year |
-| Same money in Nifty 50 index | ₹20,31,054 | 8.2% a year | ₹20,12,874 | 7.9% a year |
+| 5-fund 80/10/10 plan | ₹18,22,742 | 12.4% a year | ₹17,90,143 | 11.8% a year |
+| Same money in Nifty 50 index | ₹16,24,842 | 8.2% a year | ₹16,09,773 | 7.8% a year |
 
 - Worst fall from a peak, checked daily: `13.7%` (Nifty 50 only: `16.6%`). The period has no 2008-style crash.
-- March LTCG harvests executed: `15` legs (`₹3,26,400` equity gains stepped up tax-free).
-- Arbitrage tax saved vs 30%-slab debt fund on identical flows: `₹3,466` (compounds further over 10+ years).
+- March LTCG harvests executed: `16` legs (`₹2,71,223` equity gains stepped up tax-free).
+- Arbitrage tax saved vs 30%-slab debt fund on identical flows: `₹3,549` (compounds further over 10+ years).
 
 *Caveat: Historical replays use today's selected funds and are estimates only; past returns do not predict future ones.*
 
@@ -82,5 +82,5 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
 
 ## 6. Software status
 
-- **Tests:** 104 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
+- **Tests:** 105 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
 - **Commands:** `plan`, `confirm`, `record`, `choose`, `review`, `harvest`, `audit`, `import-cas`, `backtest`.

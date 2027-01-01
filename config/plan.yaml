@@ -1,6 +1,6 @@
 # Every number the portfolio manager uses. Change a number here, never in code.
 
-monthly_amount: 25000        # INR invested each month
+monthly_amount: 20000        # INR invested each month
 min_purchase: 500            # never suggest a purchase smaller than this
 round_to: 100
 goal_year: null              # year the money is needed; a warning appears within 5 years of it

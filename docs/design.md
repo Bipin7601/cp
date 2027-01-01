@@ -3,7 +3,7 @@
 Date: 2027-01-01 (v2 — institutional upgrade)
 
 ## Why
-One retail investor in India investing ₹25,000/month wants a deterministic portfolio manager that says
+One retail investor in India investing ₹20,000/month wants a deterministic portfolio manager that says
 which mutual funds to hold, how much to put in each, when to harvest taxes, and when anything needs
 changing. Confirmed profile: medium-to-high risk, 7–10+ year horizon, 30% income tax slab, non-Demat
 Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).

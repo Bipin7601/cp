@@ -484,9 +484,9 @@ def test_realized_fy_equity_ltcg_ignores_prior_fy_and_short_term(cfg):
 def test_drift_reports_sip_months_to_fix(cfg):
     vals = {"nifty50": 800000.0, "midcap": 100000.0, "smallcap": 0.0, "gold": 50000.0, "arbitrage": 50000.0}
     hits = {d["asset"]: d for d in allocate.drift(vals, cfg)}
-    # Equity is 90% vs 80% target on ₹10L => ₹1,00,000 excess => 4.0 SIP months at ₹25k
+    # Equity is 90% vs 80% target on ₹10L => ₹1,00,000 excess
     assert hits["equity"]["excess_inr"] == pytest.approx(100000.0)
-    assert hits["equity"]["sip_months_to_fix"] == pytest.approx(4.0)
+    assert hits["equity"]["sip_months_to_fix"] == pytest.approx(100000.0 / cfg["monthly_amount"])
 
 
 def test_cas_deduplicates_existing_rows_and_apply_writes_ledger(cfg, monkeypatch, tmp_path):
