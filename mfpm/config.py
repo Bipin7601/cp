@@ -48,6 +48,9 @@ def validate(cfg: dict) -> None:
     surcharge = cfg.get("tax", {}).get("surcharge_pct", 0)
     if surcharge < 0:
         raise DataError("tax.surcharge_pct cannot be negative.")
+    strikes = cfg.get("review", {}).get("active_watchlist_strikes")
+    if strikes is not None and strikes < 1:
+        raise DataError("review.active_watchlist_strikes must be at least 1.")
 
 
 def targets(cfg: dict) -> dict[str, float]:

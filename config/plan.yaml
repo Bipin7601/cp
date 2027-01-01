@@ -77,6 +77,7 @@ review:
   tracking_lag_pct: 0.25     # flag an index or gold fund lagging the best one by more than this a year
   active_trail_years: [3, 5] # flag an active fund behind its benchmark over all of these
   min_rolling_beat_pct: 50.0 # anti-whiplash guard: keep active fund if rolling 3Y beat rate stays above this
+  active_watchlist_strikes: 2 # consecutive half-yearly (Jan/Jul) flags before switching active fund on performance
   arbitrage_lag_pct: 0.35    # flag an arbitrage fund lagging the best eligible peer by more than this a year
   max_payback_years: 3       # only suggest selling if the gain repays tax + exit load within this time
 

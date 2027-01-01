@@ -527,7 +527,7 @@ def test_cas_deduplicates_existing_rows_and_apply_writes_ledger(cfg, monkeypatch
     "argv,needle",
     [
         (["plan"], "Portfolio plan"),
-        (["review"], "Yearly fund review"),
+        (["review"], "Half-yearly fund review"),
         (["harvest"], "Tax-free LTCG harvest plan"),
         (["audit"], "Portfolio audit"),
         (["backtest", "--years", "3"], "Portfolio replay"),
@@ -597,3 +597,74 @@ def test_amfi_ber_vs_ter_cost_kind(monkeypatch):
     )
     assert amfi.parse_ter_fallback_csv(csv_text, kind="ber")["kotakarbitragefund"] == pytest.approx(0.34)
     assert amfi.parse_ter_fallback_csv(csv_text, kind="ter")["kotakarbitragefund"] == pytest.approx(2.29)
+
+
+def test_half_yearly_watchlist_idempotent_two_strikes_and_reset(monkeypatch, tmp_path):
+    cfg = config.load()
+    state = dict(day=date(2027, 1, 5), sc_lag=True)
+
+    def prices():
+        d = state["day"]
+        return {
+            4: dict(name="Held Small", plan="Direct Plan", option="Growth", nav=100.0, date=d, isin="INF4", amc="AMC 4"),
+            8: dict(name="Better Small", plan="Direct Plan", option="Growth", nav=120.0, date=d, isin="INF8", amc="AMC 8"),
+        }
+
+    def perf(category, sub, on):
+        if (category, sub) != (1, 6):
+            return []
+        held_r = 7.0 if state["sc_lag"] else 15.0
+        return [
+            dict(name="Held Small", benchmark="NIFTY SMALLCAP 250 TRI", size_cr=10000, nav=100.0,
+                 r={1: held_r, 3: held_r, 5: held_r, 10: held_r}, b={1: 10.0, 3: 10.0, 5: 12.0, 10: 12.0},
+                 ir={1: -0.2, 3: -0.2, 5: -0.2, 10: -0.2}),
+            dict(name="Better Small", benchmark="NIFTY SMALLCAP 250 TRI", size_cr=10000, nav=120.0,
+                 r={1: 18.0, 3: 18.0, 5: 18.0, 10: 18.0}, b={1: 10.0, 3: 10.0, 5: 12.0, 10: 12.0},
+                 ir={1: 1.2, 3: 1.2, 5: 1.2, 10: 1.2}),
+        ]
+
+    monkeypatch.setattr(amfi, "prices", prices)
+    monkeypatch.setattr(amfi, "performance", perf)
+    monkeypatch.setattr(amfi, "costs", lambda ns, on, kind="ter": {n: 0.5 for n in ns})
+    # Flat short history so rolling_beat_rate returns None and trails trigger performance flag
+    monkeypatch.setattr(amfi, "history", lambda c: [(state["day"] - timedelta(days=i), 100.0) for i in range(10, -1, -1)])
+
+    m = Manager(cfg, state["day"], tmp_path)
+    m.book.add([dict(date=date(2025, 1, 5), sleeve="smallcap", code=4, name="Held Small", type="buy", amount=50000.0, units=500.0)])
+
+    # 1. Strike 1 in 2027-H1 -> watchlist only, no switch reason yet
+    r1 = m.review()
+    assert r1[0]["reason"] is None and "strike 1 of 2, 2027-H1" in r1[0]["watchlist"]
+    assert "on 6-month watchlist" in report.yearly(r1, cfg)
+
+    # 2. Re-running in same half-year (2027-02-10, still 2027-H1) is idempotent (stays strike 1)
+    state["day"] = date(2027, 2, 10)
+    r1b = Manager(cfg, state["day"], tmp_path).review()
+    assert r1b[0]["reason"] is None and "strike 1 of 2, 2027-H1" in r1b[0]["watchlist"]
+
+    # 3. Recovery in 2027-H2 resets the watchlist completely
+    state["day"] = date(2027, 7, 5)
+    state["sc_lag"] = False
+    r_ok = Manager(cfg, state["day"], tmp_path).review()
+    assert r_ok[0]["reason"] is None and r_ok[0]["watchlist"] is None
+
+    # 4. New dip in 2028-H1 starts fresh at strike 1, then 2028-H2 confirms strike 2 switch!
+    state["day"] = date(2028, 1, 5)
+    state["sc_lag"] = True
+    r_s1 = Manager(cfg, state["day"], tmp_path).review()
+    assert r_s1[0]["reason"] is None and "strike 1 of 2, 2028-H1" in r_s1[0]["watchlist"]
+
+    state["day"] = date(2028, 7, 5)
+    r_s2 = Manager(cfg, state["day"], tmp_path).review()
+    assert r_s2[0]["watchlist"] is None
+    assert "2028-H1, 2028-H2" in r_s2[0]["reason"]
+    assert r_s2[0]["best"]["code"] == 8 and "sell" in r_s2[0]
+
+
+def test_arbitrage_ber_hike_acts_immediately_without_watchlist(cfg):
+    rv = cfg["review"]
+    sl = cfg["sleeves"]["arbitrage"]
+    best = _mk_fund("Best Arb", size=30000, r3=7.4, r5=7.1, b3=None, b5=None)
+    held = _mk_fund("Hiked Arb", size=20000, r3=7.3, r5=7.0, b3=None, b5=None)
+    reason, kind = select.review_fund_detailed(held, best, sl, rv, held_cost=0.60)
+    assert kind == "structural" and "0.60%" in reason

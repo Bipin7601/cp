@@ -12,8 +12,10 @@ Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
 - **Monthly (`plan`):** allocates new money strictly to underweight sleeves (zero-tax inflow rebalancing),
   surfaces February/March ₹1.25L tax-gain harvesting opportunities, and suggests LTCG-only partial
   sell-rebalancing *only* when an asset class drifts >7.5 points *and* excess exceeds 9× monthly SIP.
-- **Yearly (`review` & `audit`):** checks size, tracking shortfall, anti-whiplash rolling consistency,
-  AUM liquidity bloat, AMC concentration (≤35% multi-sleeve cap), and Small-Cap style R² vs Large/Mid.
+- **Half-yearly — January & July (`review` & `audit`):** checks tracking shortfall, Arbitrage BER hikes,
+  AUM shrink/bloat (all act immediately on 1 check), AMC concentration (≤35% multi-sleeve cap),
+  Small-Cap style R² vs Large/Mid, and applies a 2-strike 6-month watchlist (`private/watchlist.json`)
+  before switching an active fund on performance alone.
 - **March (`harvest`):** computes exact FIFO >12-month, zero-exit-load equity units to redeem and
   same-day re-buy to step up cost basis under the ₹1,25,000/FY Section 112A LTCG exemption.
 - **Statement sync (`import-cas`):** parses password-protected CAMS/KFintech CAS PDFs 100% locally via
@@ -49,9 +51,11 @@ Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
    ₹31,000+ Cr small-cap funds artificially cheapest. Capping AUM at ₹25,000 Cr and scoring on daily-NAV
    3Y rolling beat rate (35%), downside capture (25%), AMFI Information Ratio (25%), and TER/AUM
    efficiency (15%) avoids liquidity bloat and selects consistent downside-protective managers.
-4. **Anti-whiplash review & two-regime rebalancing:** Active funds are not fired on brief point-to-point
-   lag while rolling 3Y beat rate remains ≥50%; large portfolios (>9× monthly SIP excess beyond 7.5pt
-   drift) get an LTCG-only partial sell option when monthly SIPs alone can no longer restore balance.
+4. **Half-yearly review with 2-strike active watchlist & two-regime rebalancing:** Reviewing in January
+   and July catches mid-year AMC fee/BER hikes, tracking decay, and small-cap AUM bloat within ≤6 months,
+   while active performance dips require 2 consecutive half-yearly strikes (plus rolling 3Y beat rate <50%)
+   to prevent folio clutter and whipsaw. Large portfolios (>9× monthly SIP excess beyond 7.5pt drift)
+   get an LTCG-only partial sell option when monthly SIPs alone can no longer restore balance.
 5. **Resilient free data:** AMFI `NAVAll.txt` (capturing official AMC and ISIN), AMFI `fundperformance`
    (including official `ir3YrDirect`/`ir5YrDirect`), AMFI TER API with automatic failover to
    `captn3m0/india-mutual-fund-ter-tracker` CSV, and `mfapi.in` bridged with AMFI's recent NAV history.

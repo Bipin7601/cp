@@ -179,28 +179,39 @@ def choose(candidates: list[dict], sleeve: dict, costs_of, metrics_of=None) -> d
     raise DataError(f"Unsupported selection rule: {rule}")
 
 
-def review_fund(held: dict, best: dict, sleeve: dict, rules: dict, held_metrics: dict | None = None) -> str | None:
-    """A plain-language reason to replace a held fund, or None to keep it."""
+def review_fund_detailed(
+    held: dict,
+    best: dict,
+    sleeve: dict,
+    rules: dict,
+    held_metrics: dict | None = None,
+    held_cost: float | None = None,
+) -> tuple[str | None, str | None]:
+    """Return (reason, kind) where kind is 'structural' (act immediately) or 'performance' (watchlist-gated)."""
     size = held["size_cr"] or 0
     if size < sleeve["min_size_cr"] / 2:
-        return f"has shrunk to ₹{size:,.0f} crore"
+        return f"has shrunk to ₹{size:,.0f} crore", "structural"
 
     rule = sleeve["rule"]
     if rule == "tracking":
         mine, top = shortfall(held), shortfall(best)
         if mine is not None and top is not None and mine - top > rules["tracking_lag_pct"]:
-            return f"is {mine - top:.2f}% a year behind {best['name']}, which follows the same benchmark"
-        return None
+            return f"is {mine - top:.2f}% a year behind {best['name']}, which follows the same benchmark", "structural"
+        return None, None
 
     if rule == "arbitrage":
+        max_fee = sleeve.get("max_ter_pct")
+        label = "base fee (BER)" if sleeve.get("cost_kind") == "ber" else "expense ratio"
+        if held_cost is not None and max_fee is not None and held_cost > float(max_fee) + 1e-9:
+            return f"raised its {label} to {held_cost:.2f}% (above the {float(max_fee):.2f}% limit)", "structural"
         mine, top = avg_net_return(held), avg_net_return(best)
         lag_cap = rules.get("arbitrage_lag_pct", 0.35)
         if mine is not None and top is not None and top - mine > lag_cap:
-            return f"is {top - mine:.2f}% a year behind {best['name']} on net 3Y/5Y return"
-        return None
+            return f"is {top - mine:.2f}% a year behind {best['name']} on net 3Y/5Y return", "structural"
+        return None, None
 
     if rule == "quality_active" and sleeve.get("max_size_cr") and size > sleeve["max_size_cr"] * 1.5:
-        return f"has grown to ₹{size:,.0f} crore (above 1.5x the liquidity cap); redirect new money"
+        return f"has grown to ₹{size:,.0f} crore (above 1.5x the liquidity cap); redirect new money", "structural"
 
     years = rules["active_trail_years"]
     gaps = [shortfall(held, (y,)) for y in years]
@@ -208,7 +219,19 @@ def review_fund(held: dict, best: dict, sleeve: dict, rules: dict, held_metrics:
         if rule == "quality_active" and held_metrics:
             beat = held_metrics.get("beat_pct")
             if beat is not None and beat >= rules.get("min_rolling_beat_pct", 50.0):
-                return None
+                return None, None
         detail = " and ".join(f"{g:.1f}% a year over {y} years" for g, y in zip(gaps, years))
-        return f"is behind its own benchmark by {detail}"
-    return None
+        return f"is behind its own benchmark by {detail}", "performance"
+    return None, None
+
+
+def review_fund(
+    held: dict,
+    best: dict,
+    sleeve: dict,
+    rules: dict,
+    held_metrics: dict | None = None,
+    held_cost: float | None = None,
+) -> str | None:
+    """A plain-language reason to replace a held fund, or None to keep it."""
+    return review_fund_detailed(held, best, sleeve, rules, held_metrics=held_metrics, held_cost=held_cost)[0]

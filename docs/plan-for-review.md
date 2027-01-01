@@ -66,8 +66,10 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
    defensive-sleeve tax from 31.2% (Section 50AA) to 13.0% LTCG (>12m) with ₹1.25L shared exemption and T+1 liquidity.
 5. **Inflow-only rebalancing at scale:** Implemented two-regime rebalancing: inflow-only normally, plus an
    LTCG-only, exit-load-free partial sell recommendation *only* when drift >7.5 pts *and* excess exceeds 9× monthly SIP.
-6. **Yearly review triggers:** Added anti-whiplash guard (keep `quality_active` fund if 3Y rolling beat rate ≥50%),
-   AUM bloat warning above 1.5× liquidity cap, and Arbitrage net-return lag check (0.35%/yr).
+6. **Review cadence & triggers:** Upgraded from annual to **half-yearly (January & July)** with split rules:
+   structural/cost breaches (tracking lag, Arbitrage BER hike >0.45%, AUM shrink/bloat) act immediately in 1 check,
+   while active small-cap performance dips require **2 consecutive half-yearly strikes** (stored in
+   `private/watchlist.json`) plus rolling 3Y beat rate <50% before switching.
 7. **International equity:** Kept out of automated monthly SIPs due to RBI's frozen \$7B overseas MF cap;
    10% Gold FoF already provides clean INR-depreciation hedging.
 8. **Previously missing risks now handled in code:**
@@ -80,5 +82,5 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
 
 ## 6. Software status
 
-- **Tests:** 92 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
+- **Tests:** 94 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
 - **Commands:** `plan`, `confirm`, `record`, `choose`, `review`, `harvest`, `audit`, `import-cas`, `backtest`.

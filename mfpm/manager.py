@@ -254,11 +254,34 @@ class Manager:
                 units = amount / price
         return dict(date=on, sleeve=sleeve, code=code, name=name, type=kind, amount=float(amount), units=units)
 
-    # --- yearly review -----------------------------------------------------------------
+    # --- half-yearly review (Jan & Jul) with 2-strike active watchlist -----------------
+    @staticmethod
+    def _half_period(on: date) -> str:
+        return f"{on.year}-H{1 if on.month <= 6 else 2}"
+
+    @staticmethod
+    def _prev_half(period: str) -> str:
+        year_s, half_s = period.split("-H")
+        year = int(year_s)
+        return f"{year}-H1" if half_s == "2" else f"{year - 1}-H2"
+
+    def _watchlist(self) -> dict[str, list[str]]:
+        f = self.folder / "watchlist.json"
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+    def _save_watchlist(self, wl: dict[str, list[str]]) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / "watchlist.json").write_text(json.dumps(wl, indent=1), encoding="utf-8")
+
     def review(self) -> list[dict]:
         out = []
         rows = self.book.rows()
         realized = tax.realized_fy_equity_ltcg(rows, self.cfg["sleeves"], self.today, self.cfg["tax"]["equity_long_months"])
+        wl = self._watchlist()
+        wl_dirty = False
+        cur_period = self._half_period(self.today)
+        needed_strikes = int(self.cfg["review"].get("active_watchlist_strikes", 2))
+
         for h in self.holdings():
             s = self.cfg["sleeves"][h["sleeve"]]
             live = [
@@ -267,15 +290,57 @@ class Manager:
                 and amfi._norm(f["name"]) == amfi._norm(h["name"])
             ]
             if not live:
-                out.append(dict(h, reason="could not be found in AMFI's performance data, so it was not reviewed", best=None))
+                out.append(dict(h, reason="could not be found in AMFI's performance data, so it was not reviewed", watchlist=None, best=None))
                 continue
             best = self._best(s)
             held_metrics = self._quant_metrics([live[0]], s).get(live[0]["name"]) if s["rule"] == "quality_active" else None
-            reason = None if best["code"] == h["code"] else select.review_fund(live[0], best, s, self.cfg["review"], held_metrics=held_metrics)
-            row = dict(h, reason=reason, best=best if reason else None)
-            if reason:
-                row["sell"] = self._sell_case(h, live[0], best, s, realized)
+            held_cost = None
+            if s["rule"] == "arbitrage":
+                kind_c = s.get("cost_kind", "ter")
+                cost_map = amfi.costs([live[0]["name"]], self.priced_on, kind=kind_c) if kind_c != "ter" else amfi.costs([live[0]["name"]], self.priced_on)
+                held_cost = cost_map.get(live[0]["name"])
+
+            if best["code"] == h["code"] and (live[0]["size_cr"] or 0) >= s["min_size_cr"] / 2:
+                reason, kind = None, None
+            else:
+                reason, kind = select.review_fund_detailed(
+                    live[0], best, s, self.cfg["review"], held_metrics=held_metrics, held_cost=held_cost
+                )
+
+            key = str(h["code"])
+            if reason is None:
+                if key in wl:
+                    wl.pop(key, None)
+                    wl_dirty = True
+                out.append(dict(h, reason=None, watchlist=None, best=None))
+                continue
+
+            if kind == "performance" and needed_strikes > 1:
+                prev = [p for p in wl.get(key, []) if isinstance(p, str)]
+                if prev and prev[-1] == cur_period:
+                    streak = prev
+                elif prev and prev[-1] == self._prev_half(cur_period):
+                    streak = prev + [cur_period]
+                else:
+                    streak = [cur_period]
+                if wl.get(key) != streak:
+                    wl[key] = streak
+                    wl_dirty = True
+                if len(streak) < needed_strikes:
+                    note = (
+                        f"on 6-month watchlist (strike {len(streak)} of {needed_strikes}, {cur_period}) "
+                        f"because it {reason}. Keep current SIPs and re-check next half-year."
+                    )
+                    out.append(dict(h, reason=None, watchlist=note, best=best))
+                    continue
+                reason = f"{reason} (confirmed across {len(streak)} consecutive half-yearly checks: {', '.join(streak)})"
+
+            row = dict(h, reason=reason, watchlist=None, best=best)
+            row["sell"] = self._sell_case(h, live[0], best, s, realized)
             out.append(row)
+
+        if wl_dirty:
+            self._save_watchlist(wl)
         return out
 
     def _sell_case(self, h: dict, mine: dict, best: dict, sleeve: dict, realized_ltcg: float = 0.0) -> dict:

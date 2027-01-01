@@ -16,8 +16,8 @@ Code decides, Claude runs it and explains it. Design and reasons: `docs/design.m
 3. Only after the user says they have invested: `python -m mfpm confirm YYYY-MM --on YYYY-MM-DD`.
    If they bought something different, use `record` for each purchase instead, with units from their statement.
 
-## Every January
-`python -m mfpm review` and `python -m mfpm audit`. Explain any flag, AMC concentration, style R², and what switching costs. After the user agrees, run `choose`.
+## Every January and July (half-yearly)
+`python -m mfpm review` and `python -m mfpm audit`. Structural breaches (tracking lag, fee/BER hikes, AUM shrink/bloat) act immediately; active small-cap performance dips go on a 6-month watchlist first and trigger a switch only on 2 consecutive half-yearly flags. Explain any flag, watchlist note, AMC concentration, style R², and switching cost. After the user agrees, run `choose`.
 
 ## Every March (before March 25)
 `python -m mfpm harvest`. Show the exact FIFO units to redeem and same-day re-buy to use the ₹1,25,000 tax-free Section 112A LTCG exemption. Never execute orders; record legs via `record` only after the user confirms.

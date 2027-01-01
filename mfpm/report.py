@@ -84,10 +84,13 @@ def monthly(p: dict, cfg: dict) -> str:
 
 
 def yearly(rows: list[dict], cfg: dict) -> str:
-    out = ["# Yearly fund review", ""]
+    out = ["# Half-yearly fund review", ""]
     if not rows:
         return "\n".join(out + ["No holdings recorded yet."]) + "\n"
     for r in rows:
+        if r.get("watchlist"):
+            out.append(f"- **{r['name']}** is {r['watchlist']}")
+            continue
         if not r["reason"]:
             out.append(f"- **{r['name']}**: keep.")
             continue

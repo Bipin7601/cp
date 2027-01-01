@@ -4,7 +4,7 @@
     python -m mfpm confirm 2027-01 --on 2027-01-05           record that month's plan as bought
     python -m mfpm record gold 119788 buy 5000 --on 2027-01-05 [--units 133.5]
     python -m mfpm choose midcap 147622                      use this fund for future purchases
-    python -m mfpm review                                    yearly check of every fund held
+    python -m mfpm review                                    half-yearly (Jan/Jul) check of every fund held
     python -m mfpm harvest                                   March ₹1.25L tax-free FIFO LTCG harvest plan
     python -m mfpm audit                                     AMC caps, style-overlap R² & tax structure audit
     python -m mfpm import-cas statement.pdf --password PASS [--apply]
