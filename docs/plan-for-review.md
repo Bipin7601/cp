@@ -15,7 +15,7 @@ live 31 December 2026 outputs, and verified post-tax replay results.
 |---|---|---|---|---|
 | Nifty 50 index | 45% | ₹11,300 | index fund | equity (12m LTCG, 12.5%) |
 | Nifty Midcap 150 index | 25% | ₹6,200 | index fund | equity (12m LTCG, 12.5%) |
-| Small cap (active) | 10% | ₹2,500 | active (`quality_active`) | equity (12m LTCG, 12.5%) |
+| Small cap (active) | 10% | ₹2,500 | active (`cheapest` within size cap) | equity (12m LTCG, 12.5%) |
 | Gold | 10% | ₹2,500 | gold fund of fund | gold (24m LTCG, 12.5%) |
 | Arbitrage (defensive) | 10% | ₹2,500 | arbitrage (`arbitrage`) | equity (12m LTCG, 12.5%) |
 
@@ -27,7 +27,7 @@ Run via `python -m mfpm plan` and `python -m mfpm audit`:
 |---|---|---|---|---|
 | Nifty 50 index | Navi Nifty 50 Index Fund | 149039 | ₹11,300 | 0.18%/yr shortfall (stability/AUM tie-break), AUM ₹4,449 Cr |
 | Midcap 150 index | Motilal Oswal Nifty Midcap 150 Index Fund | 147622 | ₹6,200 | 0.22%/yr shortfall, AUM ₹4,284 Cr, 0% overlap with Nifty 50 |
-| Small cap (active) | Invesco India Small Cap Fund | 145137 | ₹2,500 | 3Y roll beat 95%, DCR 65%, IR 1.61, TER 0.62%, AUM ₹20,889 Cr |
+| Small cap (active) | Invesco India Small Cap Fund | 145137 | ₹2,500 | lowest cost of 9 eligible, TER 0.62%, AUM ₹20,889 Cr |
 | Gold | SBI Gold Fund | 119788 | ₹2,500 | 1.17%/yr shortfall, AUM ₹14,601 Cr |
 | Arbitrage (defensive) | Invesco India Arbitrage Fund | 120401 | ₹2,500 | 3Y/5Y net 7.39%/yr, SEBI BER 0.34%, AUM ₹35,645 Cr |
 
@@ -44,9 +44,9 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
 | | Pre-tax value | Pre-tax XIRR | Post-tax value | Post-tax XIRR |
 |---|---|---|---|---|
 | 5-fund 80/10/10 plan | ₹22,78,752 | 12.4% a year | ₹22,39,440 | 11.8% a year |
-| Same money in Nifty 50 index | ₹20,31,153 | 8.2% a year | ₹19,90,462 | 7.4% a year |
+| Same money in Nifty 50 index | ₹20,31,054 | 8.2% a year | ₹20,12,874 | 7.9% a year |
 
-- Worst month-end drawdown: `6.0%`.
+- Worst fall from a peak, checked daily: `13.7%` (Nifty 50 only: `16.6%`). The period has no 2008-style crash.
 - March LTCG harvests executed: `15` legs (`₹3,26,400` equity gains stepped up tax-free).
 - Arbitrage tax saved vs 30%-slab debt fund on identical flows: `₹3,466` (compounds further over 10+ years).
 
@@ -58,10 +58,10 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
    Nifty 50 (45% Nifty 50 / 25% Midcap 150 / 10% Small Cap), trimming hidden high-beta weight from 45% to 35%.
 2. **Small cap active vs index:** Kept 10% active small cap because passive Nifty Smallcap 250 index funds
    suffer 0.9%–1.6%/yr tracking drag from illiquidity and lower-circuit stocks, while capping AUM at ₹25,000 Cr.
-3. **Cheapest-TER tie-breaker:** Replaced on active small cap (where SEBI's slab-based TER makes bloated
-   ₹31,000+ Cr funds like Axis Small Cap artificially cheapest) with `quality_active` (3Y rolling beat rate,
-   downside capture, AMFI IR, TER/AUM efficiency). On Arbitrage, capped SEBI 2026 Base Expense Ratio (`D_BER ≤ 0.45%`)
-   because `D_TER` includes pass-through F&O STT already deducted from NAV returns.
+3. **Cheapest-TER tie-breaker:** Kept for small cap, but only among funds of ₹2,500–₹25,000 Cr that are ahead of their
+   benchmark over 3 and 5 years. A past-performance score was tried and dropped because it did not help in a replay.
+   On Arbitrage, capped SEBI 2026 Base Expense Ratio (`D_BER ≤ 0.45%`) because `D_TER` includes pass-through F&O STT
+   already deducted from NAV returns.
 4. **Corporate bond at 30% slab:** Replaced with Direct Arbitrage (`asset: debt`, `tax_class: equity`) to cut
    defensive-sleeve tax from 31.2% (Section 50AA) to 13.0% LTCG (>12m) with ₹1.25L shared exemption and T+1 liquidity.
 5. **Inflow-only rebalancing at scale:** Implemented two-regime rebalancing: inflow-only normally, plus an
@@ -82,5 +82,5 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
 
 ## 6. Software status
 
-- **Tests:** 94 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
+- **Tests:** 104 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
 - **Commands:** `plan`, `confirm`, `record`, `choose`, `review`, `harvest`, `audit`, `import-cas`, `backtest`.

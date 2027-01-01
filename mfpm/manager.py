@@ -78,10 +78,11 @@ class Manager:
 
     def _quant_metrics(self, candidates: list[dict], sleeve: dict) -> dict[str, dict]:
         rule = sleeve["rule"]
-        if rule not in ("quality_active", "arbitrage"):
+        proxy = sleeve.get("benchmark_proxy_code")
+        if rule != "arbitrage" and not proxy:
             return {}
         bench_hist = None
-        if rule == "quality_active" and sleeve.get("benchmark_proxy_code"):
+        if proxy:
             try:
                 bench_hist = amfi.history(int(sleeve["benchmark_proxy_code"]))
             except DataError:
@@ -94,7 +95,7 @@ class Manager:
             except DataError:
                 return f["name"], {}
             m: dict = {}
-            if rule == "quality_active" and bench_hist:
+            if bench_hist:
                 rb = quant.rolling_beat_rate(hist, bench_hist)
                 if rb:
                     m.update(rb)
@@ -229,10 +230,12 @@ class Manager:
         f = self.folder / f"plan-{month}.json"
         if not f.exists():
             raise DataError(f"There is no saved plan for {month}.")
-        rows = [
-            self._row(b["sleeve"], b["code"], b["name"], "buy", b["amount"], on)
-            for b in json.loads(f.read_text(encoding="utf-8"))["buys"]
-        ]
+        buys = json.loads(f.read_text(encoding="utf-8"))["buys"]
+        gone = sorted({b["sleeve"] for b in buys} - set(self.cfg["sleeves"]))
+        if gone:
+            raise DataError(f"The saved plan for {month} uses categories no longer in config/plan.yaml: {', '.join(gone)}. "
+                            "Run `plan` again, or use `record` for what you actually bought.")
+        rows = [self._row(b["sleeve"], b["code"], b["name"], "buy", b["amount"], on) for b in buys]
         self.book.add(rows, plan_month=month)
         return rows
 
@@ -293,7 +296,7 @@ class Manager:
                 out.append(dict(h, reason="could not be found in AMFI's performance data, so it was not reviewed", watchlist=None, best=None))
                 continue
             best = self._best(s)
-            held_metrics = self._quant_metrics([live[0]], s).get(live[0]["name"]) if s["rule"] == "quality_active" else None
+            held_metrics = self._quant_metrics([live[0]], s).get(live[0]["name"]) if s.get("benchmark_proxy_code") else None
             held_cost = None
             if s["rule"] == "arbitrage":
                 kind_c = s.get("cost_kind", "ter")
@@ -459,8 +462,12 @@ class Manager:
     def import_cas(self, pdf_path: str | Path, password: str, apply: bool = False) -> dict:
         res = cas.inspect_cas(pdf_path, password, self.prices, self.cfg, self.book.rows(), choices=self._choices())
         res["applied"] = False
-        if apply and res["new_rows"]:
-            self.book.add(res["new_rows"])
+        if apply and (res["new_rows"] or res["corrections"]):
+            bad = [r["name"] for r in res["reconciliation"] if not r["ok"]]
+            if bad:
+                raise DataError(f"The statement does not match the ledger for {', '.join(bad)}. Nothing was saved. "
+                                "Run it again without --apply to see the difference.")
+            self.book.correct(res["corrections"], res["new_rows"])
             res["applied"] = True
         return res
 

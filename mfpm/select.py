@@ -169,7 +169,7 @@ def choose(candidates: list[dict], sleeve: dict, costs_of, metrics_of=None) -> d
 
     if rule == "cheapest":
         winner = min(candidates, key=lambda f: (costs[f["name"]], f["name"]))
-        return dict(winner, _why=f"TER {costs[winner['name']]:.2f}%/yr")
+        return dict(winner, _why=f"lowest cost of {len(candidates)} eligible, TER {costs[winner['name']]:.2f}%, AUM ₹{winner['size_cr']:,.0f} Cr")
 
     metrics = metrics_of(candidates) if metrics_of else {}
     if rule == "quality_active":
@@ -210,13 +210,13 @@ def review_fund_detailed(
             return f"is {top - mine:.2f}% a year behind {best['name']} on net 3Y/5Y return", "structural"
         return None, None
 
-    if rule == "quality_active" and sleeve.get("max_size_cr") and size > sleeve["max_size_cr"] * 1.5:
+    if sleeve.get("max_size_cr") and size > sleeve["max_size_cr"] * 1.5:
         return f"has grown to ₹{size:,.0f} crore (above 1.5x the liquidity cap); redirect new money", "structural"
 
     years = rules["active_trail_years"]
     gaps = [shortfall(held, (y,)) for y in years]
     if all(g is not None and g > 0 for g in gaps):
-        if rule == "quality_active" and held_metrics:
+        if held_metrics:
             beat = held_metrics.get("beat_pct")
             if beat is not None and beat >= rules.get("min_rolling_beat_pct", 50.0):
                 return None, None

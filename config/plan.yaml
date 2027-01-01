@@ -14,7 +14,7 @@ max_amc_pct: 35              # cap multi-sleeve concentration in any single fund
 max_nav_age_days: 6          # refuse to run on older prices
 
 # rule: tracking       = smallest 3Y/5Y shortfall against benchmark (deterministic tie-break within tie_band_pct)
-#       quality_active = rolling 3Y beat rate + downside capture + AMFI IR + TER/liquidity inside AUM cap
+#       quality_active = scores past performance. Not used: in a 2011-2026 test its top pick did no better than average
 #       arbitrage      = highest net 3Y/5Y direct return with low TER and minimal negative 90-day windows
 #       cheapest       = lowest cost among funds that pass size and history checks
 sleeves:
@@ -42,7 +42,7 @@ sleeves:
     label: Small cap (active)
     target_pct: 10
     asset: equity
-    rule: quality_active
+    rule: cheapest
     source: {category: 1, sub_category: 6}
     min_size_cr: 2500
     max_size_cr: 25000       # liquidity stress-test ceiling: avoids bloated small-cap giants

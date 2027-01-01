@@ -8,6 +8,8 @@ from pathlib import Path
 from . import amfi
 from .errors import DataError
 
+MATCH_DAYS = 7
+
 
 def read_cas_pdf(pdf_path: str | Path, password: str) -> dict:
     """Parse a password-protected CAMS/KFintech CAS PDF locally without network access."""
@@ -67,6 +69,13 @@ def _match_amfi_code(scheme: dict, prices: dict[int, dict]) -> int | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def _recorded_as(row: dict, unused: list[dict]) -> dict | None:
+    """The ledger row for this statement row. `confirm` estimates date and units, so allow a few days' difference."""
+    near = [r for r in unused if r["code"] == row["code"] and r["type"] == row["type"]
+            and abs((r["date"] - row["date"]).days) <= MATCH_DAYS and abs(r["amount"] / row["amount"] - 1) <= 0.01]
+    return min(near, key=lambda r: (abs((r["date"] - row["date"]).days), abs(r["units"] - row["units"])), default=None)
+
+
 def inspect_cas(
     pdf_path: str | Path,
     password: str,
@@ -82,10 +91,7 @@ def inspect_cas(
     for r in existing_rows:
         code_to_sleeve[r["code"]] = r["sleeve"]
 
-    seen_keys = {
-        (r["date"], r["code"], r["type"], round(float(r["units"]), 3))
-        for r in existing_rows
-    }
+    unused = list(existing_rows)          # each ledger row can explain only one statement row
     ledger_units: dict[int, float] = {}
     for r in existing_rows:
         sign = 1.0 if r["type"] == "buy" else -1.0
@@ -94,7 +100,8 @@ def inspect_cas(
     new_rows: list[dict] = []
     regular_warnings: list[dict] = []
     unmatched: list[dict] = []
-    reconciliation: list[dict] = []
+    corrections: list[tuple[dict, dict]] = []
+    statement: dict[int, dict] = {}      # one fund can sit in several folios
 
     for folio in data.get("folios") or []:
         for scheme in folio.get("schemes") or []:
@@ -123,7 +130,8 @@ def inspect_cas(
                     unmatched.append(dict(scheme=prices[code]["name"], isin=isin, code=code, reason="does not map to a configured sleeve"))
                 continue
 
-            added_net = 0.0
+            seen = statement.setdefault(code, dict(sleeve=sleeve, units=0.0))
+            seen["units"] += cas_units
             for tx in scheme.get("transactions") or []:
                 tx_date = _parse_date(tx.get("date"))
                 raw_units = tx.get("units")
@@ -137,41 +145,30 @@ def inspect_cas(
                 if abs(u) <= 1e-6 or abs(a) <= 1e-6:
                     continue
                 kind = "buy" if u > 0 else "sell"
-                key = (tx_date, code, kind, round(abs(u), 3))
-                if key in seen_keys:
+                row = dict(date=tx_date, sleeve=sleeve, code=code, name=prices[code]["name"],
+                           type=kind, amount=abs(a), units=abs(u))
+                mine = _recorded_as(row, unused)
+                if mine is None:
+                    new_rows.append(row)
                     continue
-                seen_keys.add(key)
-                new_rows.append(
-                    dict(
-                        date=tx_date,
-                        sleeve=sleeve,
-                        code=code,
-                        name=prices[code]["name"],
-                        type=kind,
-                        amount=abs(a),
-                        units=abs(u),
-                    )
-                )
-                added_net += u
+                unused.remove(mine)
+                if mine["date"] != tx_date or abs(mine["units"] - abs(u)) > 0.0005:
+                    corrections.append((mine, dict(mine, date=tx_date, amount=abs(a), units=abs(u))))
 
-            expected_units = ledger_units.get(code, 0.0) + added_net
-            diff = cas_units - expected_units
-            reconciliation.append(
-                dict(
-                    sleeve=sleeve,
-                    code=code,
-                    name=prices[code]["name"],
-                    cas_units=round(cas_units, 4),
-                    ledger_units=round(expected_units, 4),
-                    diff_units=round(diff, 4),
-                    ok=abs(diff) <= 0.01,
-                )
-            )
+    signed = lambda r: r["units"] if r["type"] == "buy" else -r["units"]
+    reconciliation = []
+    for code, st in statement.items():
+        expected = (ledger_units.get(code, 0.0) + sum(signed(r) for r in new_rows if r["code"] == code)
+                    + sum(signed(new) - signed(old) for old, new in corrections if old["code"] == code))
+        diff = st["units"] - expected
+        reconciliation.append(dict(sleeve=st["sleeve"], code=code, name=prices[code]["name"], cas_units=round(st["units"], 4),
+                                   ledger_units=round(expected, 4), diff_units=round(diff, 4), ok=abs(diff) <= 0.01))
 
     new_rows.sort(key=lambda r: r["date"])
     return dict(
         period=data.get("statement_period") or {},
         new_rows=new_rows,
+        corrections=corrections,
         regular_warnings=regular_warnings,
         unmatched=unmatched,
         reconciliation=reconciliation,

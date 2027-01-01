@@ -79,7 +79,7 @@ def monthly(p: dict, cfg: dict) -> str:
     for w in p.get("amc_warnings") or []:
         notes.append(f"- {w}")
     if cfg.get("goal_year") and cfg["goal_year"] - int(p["month"][:4]) <= 5:
-        notes.append(f"- You need this money in {cfg['goal_year']}. It is time to start moving from equity to debt.")
+        notes.append(f"- You need this money in {cfg['goal_year']}. It is time to start moving gradually from equity to safer funds.")
     return "\n".join(out + (notes or ["- Nothing."])) + "\n"
 
 
@@ -178,6 +178,8 @@ def cas_report(res: dict) -> str:
     mode = "APPLIED to ledger" if res.get("applied") else "DRY RUN (pass --apply to write to ledger)"
     out = [f"# CAS PDF import ({mode})", ""]
     out.append(f"- New Direct Growth transactions found: **{len(res['new_rows'])}**")
+    if res["corrections"]:
+        out.append(f"- Recorded purchases or sales corrected to match the statement: **{len(res['corrections'])}**")
     if res["regular_warnings"]:
         out += ["", "## Regular plan warning (commission drag)", ""]
         for w in res["regular_warnings"]:
@@ -207,7 +209,7 @@ def backtest_report(bt: dict) -> str:
         f"| 5-fund 80/10/10 plan | {rupees(bt['worth'])} | {_pct(bt['xirr'])} | {rupees(bt['post_tax_worth'])} | {_pct(bt['post_tax_xirr'])} |",
         f"| Nifty 50 index only | {rupees(bt['bench_worth'])} | {_pct(bt['bench_xirr'])} | {rupees(bt['bench_post_tax_worth'])} | {_pct(bt['bench_post_tax_xirr'])} |",
         "",
-        f"- Worst month-end drawdown: **{bt['max_dd_pct']:.1f}%**",
+        f"- Worst fall from a peak, checked daily: **{bt['max_dd_pct']:.1f}%** (Nifty 50 only: {bt['bench_max_dd_pct']:.1f}%)",
         f"- March LTCG harvests executed: **{bt['harvest_events']}** ({rupees(bt['total_harvested_gain'])} gains stepped up tax-free)",
         f"- Arbitrage tax saved vs 30%-slab debt fund on same flows: **{rupees(bt['arbitrage_tax_saved_vs_debt'])}**",
         "",

@@ -40,9 +40,30 @@ def _consume_fifo(lots: list[dict], units_to_sell: float) -> None:
             lots.pop(0)
 
 
+def _worst_fall(holdings: list[tuple[date, dict[str, float]]], histories: dict, end: date) -> float:
+    """Largest daily fall from a peak, in %. `holdings` is what was owned after each deposit, so deposits never count
+    as growth."""
+    table = {k: dict(h) for k, h in histories.items()}
+    days = sorted(set().union(*table.values()))
+    growth = peak = 1.0
+    worst = 0.0
+    for n, (start, units) in enumerate(holdings):
+        stop = holdings[n + 1][0] if n + 1 < len(holdings) else end
+        price = {k: _nav_on_or_before(histories[k], start) for k in units}
+        base = sum(u * price[k] for k, u in units.items())
+        now = growth
+        for d in days[bisect_right(days, start):bisect_right(days, stop)]:
+            price.update({k: table[k][d] for k in units if d in table[k]})
+            now = growth * sum(u * price[k] for k, u in units.items()) / base
+            peak = max(peak, now)
+            worst = max(worst, (1 - now / peak) * 100.0)
+        growth = now
+    return worst
+
+
 def simulate(
     histories: dict[str, list[tuple[date, float]]],
-    benchmark_hist: list[tuple[date, float]],
+    benchmark_hist: list[tuple[date, float]] | None,
     cfg: dict,
     start: date,
     end: date,
@@ -54,8 +75,7 @@ def simulate(
     lots_by_sleeve: dict[str, list[dict]] = {k: [] for k in sleeves}
     flows: list[tuple[date, float]] = []
 
-    peak_worth = 0.0
-    max_dd_pct = 0.0
+    owned: list[tuple[date, dict[str, float]]] = []
     harvest_events = 0
     total_harvested_gain = 0.0
     realized_ltcg_by_fy: dict[int, float] = {}
@@ -100,11 +120,7 @@ def simulate(
                 realized_ltcg_by_fy[fy_key] = realized_ltcg_by_fy.get(fy_key, 0.0) + st["gain"]
                 harvest_events += 1
 
-        worth_now = sum(sum(x["units"] for x in lots_by_sleeve[k]) * navs_today[k] for k in sleeves)
-        if worth_now > peak_worth:
-            peak_worth = worth_now
-        if peak_worth > 0:
-            max_dd_pct = max(max_dd_pct, (peak_worth - worth_now) / peak_worth * 100.0)
+        owned.append((d, {k: sum(x["units"] for x in lots_by_sleeve[k]) for k in sleeves}))
 
     if not flows:
         return dict(months=0, invested=0.0, worth=0.0, post_tax_worth=0.0, xirr=None, post_tax_xirr=None)
@@ -139,16 +155,11 @@ def simulate(
 
     post_tax_worth = worth - terminal_tax
 
-    # Benchmark comparison (same cash flows in Nifty 50 index direct growth)
-    bench_trimmed = [(d, n) for d, n in benchmark_hist if d <= end]
-    bench_lots: list[dict] = []
-    for d, a in flows:
-        _, u = ledger.units_for(-a, d, bench_trimmed)
-        bench_lots.append(dict(date=d, units=u, cost=-a))
-    bench_end_nav = bench_trimmed[-1][1]
-    bench_worth = sum(x["units"] for x in bench_lots) * bench_end_nav
-    bench_tax = tax.on_sale(bench_lots, bench_end_nav, "equity", end, cfg)
-    bench_post_tax = bench_worth - bench_tax["tax"] - bench_tax["exit_load"]
+    # The same money in the Nifty 50 fund, replayed with the same rules and the same yearly tax harvest.
+    bench = None
+    if benchmark_hist is not None:
+        one = dict(cfg, sleeves={"nifty50": dict(label="Nifty 50 only", target_pct=100, asset="equity")})
+        bench = simulate({"nifty50": benchmark_hist}, None, one, start, end, harvest)
 
     return dict(
         start=flows[0][0].isoformat(),
@@ -160,11 +171,14 @@ def simulate(
         post_tax_worth=round(post_tax_worth, 2),
         xirr=returns.xirr(flows, worth, end),
         post_tax_xirr=returns.xirr(flows, post_tax_worth, end),
-        max_dd_pct=round(max_dd_pct, 2),
-        bench_worth=round(bench_worth, 2),
-        bench_post_tax_worth=round(bench_post_tax, 2),
-        bench_xirr=returns.xirr(flows, bench_worth, end),
-        bench_post_tax_xirr=returns.xirr(flows, bench_post_tax, end),
+        max_dd_pct=round(_worst_fall(owned, histories, end), 2),
+        **({} if bench is None else dict(
+            bench_worth=bench["worth"],
+            bench_post_tax_worth=bench["post_tax_worth"],
+            bench_xirr=bench["xirr"],
+            bench_post_tax_xirr=bench["post_tax_xirr"],
+            bench_max_dd_pct=bench["max_dd_pct"],
+        )),
         harvest_events=harvest_events,
         total_harvested_gain=round(total_harvested_gain, 2),
         arbitrage_tax_saved_vs_debt=round(max(0.0, arb_tax_as_debt - arb_tax_actual), 2),

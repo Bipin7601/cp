@@ -56,14 +56,27 @@ class Ledger:
         new = [dict(r, plan_month=plan_month) for r in new]
         for code in {r["code"] for r in new}:
             _lots(sorted(old + new, key=lambda r: r["date"]), code)   # raises if a sale is too big
+        self._write(old + new)
+
+    def correct(self, changes: list[tuple[dict, dict]], new: list[dict]) -> None:
+        """Replace recorded rows with what the statement says and add missing ones: all of it, or none of it."""
+        rows = self.rows()
+        for old, fixed in changes:
+            rows[rows.index(old)] = fixed
+        rows = sorted(rows + [dict(r, plan_month="") for r in new], key=lambda r: r["date"])
+        for code in {r["code"] for r in rows}:
+            _lots(rows, code)
+        self._write(rows)
+
+    def _write(self, rows: list[dict]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        fresh = not self.path.exists()
-        with open(self.path, "a", newline="", encoding="utf-8") as f:
+        tmp = self.path.with_suffix(".tmp")
+        with open(tmp, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, FIELDS)
-            if fresh:
-                w.writeheader()
-            for r in new:
+            w.writeheader()
+            for r in rows:
                 w.writerow(dict(r, date=r["date"].isoformat(), amount=round(r["amount"], 2), units=round(r["units"], 4)))
+        tmp.replace(self.path)          # a crash half way leaves the old file intact
 
     def units(self) -> dict[int, float]:
         rows = self.rows()

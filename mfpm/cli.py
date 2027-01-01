@@ -7,13 +7,14 @@
     python -m mfpm review                                    half-yearly (Jan/Jul) check of every fund held
     python -m mfpm harvest                                   March ₹1.25L tax-free FIFO LTCG harvest plan
     python -m mfpm audit                                     AMC caps, style-overlap R² & tax structure audit
-    python -m mfpm import-cas statement.pdf --password PASS [--apply]
+    python -m mfpm import-cas statement.pdf [--apply]           on your own computer only
     python -m mfpm backtest [--years 7]                      post-tax historical replay vs Nifty 50
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import sys
 from datetime import date, datetime, timedelta, timezone
 
@@ -47,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("audit")
     a = sub.add_parser("import-cas")
     a.add_argument("pdf")
-    a.add_argument("--password", default="")
+    a.add_argument("--password", help="leave out to be asked for it, so it is not saved in your command history")
     a.add_argument("--apply", action="store_true")
     a = sub.add_parser("backtest")
     a.add_argument("--years", type=int, default=7)
@@ -77,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "audit":
             print(report.audit_report(m.audit()))
         elif args.cmd == "import-cas":
-            print(report.cas_report(m.import_cas(args.pdf, args.password, apply=args.apply)))
+            print(report.cas_report(m.import_cas(args.pdf, args.password if args.password is not None else getpass.getpass("Statement password: "), apply=args.apply)))
         elif args.cmd == "backtest":
             print(report.backtest_report(m.backtest(years=args.years, harvest=not args.no_harvest)))
     except DataError as e:

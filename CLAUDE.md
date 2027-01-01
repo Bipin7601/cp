@@ -22,8 +22,9 @@ Code decides, Claude runs it and explains it. Design and reasons: `docs/design.m
 ## Every March (before March 25)
 `python -m mfpm harvest`. Show the exact FIFO units to redeem and same-day re-buy to use the ₹1,25,000 tax-free Section 112A LTCG exemption. Never execute orders; record legs via `record` only after the user confirms.
 
-## Statement reconciliation (on user request)
-`python -m mfpm import-cas path/to/cas.pdf --password PASS` (dry-run audit first; pass `--apply` only after the user approves).
+## Statement reconciliation
+The user runs `python -m mfpm import-cas path/to/cas.pdf` on their own computer. Never ask for the statement or its
+password in a chat or cloud session: the password is often their PAN.
 
 ## Development
 `python -m pytest -q`. Tests need no network. Write the failing test first.

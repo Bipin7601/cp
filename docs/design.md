@@ -18,9 +18,9 @@ Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
   before switching an active fund on performance alone.
 - **March (`harvest`):** computes exact FIFO >12-month, zero-exit-load equity units to redeem and
   same-day re-buy to step up cost basis under the ₹1,25,000/FY Section 112A LTCG exemption.
-- **Statement sync (`import-cas`):** parses password-protected CAMS/KFintech CAS PDFs 100% locally via
-  `casparser`, flags Regular-plan commission drag, matches Direct Growth schemes by ISIN, and reconciles
-  registrar unit balances.
+- **Statement sync (`import-cas`):** reads a CAMS/KFintech statement on your own computer, corrects recorded
+  purchases to the registrar's dates and units, adds missing ones, and saves nothing unless the units reconcile.
+  Flags Regular plans.
 - **Post-tax replay (`backtest`):** replays the configured plan month-by-month with 0.005% stamp duty,
   March ₹1.25L LTCG harvesting, terminal liquidation tax, and Arbitrage-vs-Debt tax alpha.
 
@@ -34,7 +34,7 @@ Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
 |---|---|---|---|---|
 | `nifty50` | 45% | equity | equity | `tracking` (3Y/5Y shortfall + 0.02% stability/AUM tie-break) |
 | `midcap` | 25% | equity | equity | `tracking` (0% stock overlap with Nifty 50 by NSE index rules) |
-| `smallcap` | 10% | equity | equity | `quality_active` (₹2,500–₹25,000 Cr cap, 3Y/5Y beat, rolling beat + DCR + AMFI IR + TER) |
+| `smallcap` | 10% | equity | equity | `cheapest` (₹2,500–₹25,000 Cr, ahead of benchmark over 3Y and 5Y, then lowest TER) |
 | `gold` | 10% | gold | gold | `tracking` (Direct Growth FoF, 24-month LTCG clock) |
 | `arbitrage` | 10% | debt | equity | `arbitrage` (≥₹5,000 Cr, SEBI BER ≤0.45%, highest 3Y/5Y net return, ≤5% neg 90d windows) |
 
@@ -47,10 +47,11 @@ Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
    includes ~0.9%–1.8% pass-through NSE F&O STT (`D_StatutoryLevies`) already deducted from NAV returns.
    Capping `D_BER` (Base Expense Ratio, `cost_kind: ber`) at 0.45% controls the AMC's fee without
    penalizing active-roll funds that earn higher net spreads.
-3. **Quality-Active Small-Cap replaces "cheapest TER":** SEBI's slab-based TER rules make bloated
-   ₹31,000+ Cr small-cap funds artificially cheapest. Capping AUM at ₹25,000 Cr and scoring on daily-NAV
-   3Y rolling beat rate (35%), downside capture (25%), AMFI Information Ratio (25%), and TER/AUM
-   efficiency (15%) avoids liquidity bloat and selects consistent downside-protective managers.
+3. **Small cap: size cap, then lowest cost.** Funds above ₹25,000 Cr are excluded, because SEBI's slab-based TER
+   makes the largest ones artificially cheapest. A score built on past performance (`quality_active`) was tried
+   and dropped: in an approximate replay (2011-2026, dead funds included, no cost or size data) its top small-cap
+   pick trailed the category average over the next year, within the range of chance. Review frequency (quarterly,
+   half-yearly, yearly) changed returns by only about 0.3% a year or less.
 4. **Half-yearly review with 2-strike active watchlist & two-regime rebalancing:** Reviewing in January
    and July catches mid-year AMC fee/BER hikes, tracking decay, and small-cap AUM bloat within ≤6 months,
    while active performance dips require 2 consecutive half-yearly strikes (plus rolling 3Y beat rate <50%)
