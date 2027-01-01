@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>My mutual funds</title>
+<meta name="claude:search" content="A personal mutual fund dashboard. It shows the funds held or planned, how the money is split, its value over time against money put in and a Nifty 50 index fund, and every purchase. Dark navy page with a large colour-block picture of the split. Also called a portfolio tracker or investment summary.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#131e45;--ink:#f3f5fc;--dim:#aab4d6;--rule:#2a3765;
+--nifty50:#338ced;--midcap:#e76624;--smallcap:#00a888;--gold:#d28e05;--arbitrage:#e24d8b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.5 "Calibri Light",Calibri,Carlito,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+.alt{background:var(--panel)}
+h1{font-size:clamp(34px,5.4vw,52px);font-weight:300;line-height:1.08;margin-block:0 10px;text-wrap:balance}
+h2{font-size:28px;font-weight:300;line-height:1.15;margin-block:0 18px}
+p{margin-block:0;max-width:68ch}.dim,small{color:var(--dim)}small{font-size:15px;display:block}
+b,strong{font-family:Calibri,Carlito,"Segoe UI",sans-serif;font-weight:700}
+.figs{display:flex;flex-wrap:wrap;gap:20px 52px;margin-block:26px 0}.figs b{display:block;font-size:30px;line-height:1.15}
+.split{display:flex;gap:3px;height:clamp(300px,36vw,420px);margin-block:28px 0}
+.split>*{display:flex;gap:3px;flex-direction:column;flex-basis:0}
+.block{flex-basis:0;color:#0b1433;padding:14px 16px;border-radius:4px;display:flex;flex-direction:column;justify-content:space-between;line-height:1.15;flex-grow:1}
+.block b{font-size:20px}.big b{font-size:30px}.block span{font:400 16px/1.2 Calibri,Carlito,"Segoe UI",sans-serif}
+.big span{font-size:24px}
+.key{display:flex;flex-wrap:wrap;gap:8px 28px;margin-block:0 14px}.key i{display:inline-block;width:22px;border-top:3px solid;vertical-align:middle;margin-inline-end:8px}
+.plot{position:relative}svg{display:block;width:100%;height:340px;touch-action:pan-y}svg text{fill:var(--dim);font-size:14px}
+svg:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:8px 12px;font-size:15px;white-space:nowrap}.tip div{display:flex;gap:16px;justify-content:space-between}
+table{width:100%;border-collapse:collapse}th{font-weight:400;color:var(--dim);text-align:start;font-size:15px}
+th,td{padding:12px 20px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:last-child,td:last-child{padding-inline-end:0}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:10px}
+details{margin-block:20px 0}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+[hidden]{display:none!important}
+@media(max-width:640px){.split{flex-direction:column;height:480px}.split>.rest{flex-direction:row}.block{padding:10px 12px}.rest .block b{font-size:16px}.rest .block span{font-size:14px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:16px;text-align:end}.stack td::before{content:attr(data-l);color:var(--dim);text-align:start}.stack td:first-child{display:block;text-align:start}.stack td:first-child::before{content:none}}
+</style></head><body>
+<header class="band"><div><h1 id="title">My mutual funds</h1><p class="dim" id="lead"></p></div>
+<div class="figs" id="figs"></div><div class="split" id="split"></div></header>
+<section class="band alt" id="growth" hidden><h2>Value over time</h2><div class="key" id="key"></div>
+<div class="plot"><svg id="chart" tabindex="0" role="img" aria-label="Line chart of portfolio value, money put in and a Nifty 50 index fund. Left and right arrow keys read values; a table follows."></svg><div class="tip" id="tip" hidden></div></div>
+<details><summary>Show month-end values</summary><table class="stack" id="months"></table></details></section>
+<section class="band" id="held"><h2 id="heldh">The funds</h2><table class="stack" id="funds"></table></section>
+<section class="band alt" id="next" hidden><h2 id="nexth"></h2><table class="stack" id="plan"></table></section>
+<section class="band" id="bought" hidden><h2>Every purchase and sale</h2><table class="stack" id="buys"></table><details id="olderd" hidden><summary>Show older ones</summary><table class="stack" id="older"></table></details></section>
+<footer class="band alt"><p>Money is added every month, and more of it goes to whichever category has fallen behind its target. All funds are direct plans, which carry no distributor commission.</p>
+<p class="dim" style="margin-block-start:10px"><span id="asof"></span> Values are estimates. Past returns do not predict future ones, and this page is not investment advice.</p></footer>
+<script id="data" type="application/json">__DATA__</script>
+<script>{
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=x=>(Math.round(x)<0?'−':'')+'₹'+Math.abs(Math.round(x)).toLocaleString('en-IN');
+const signed=x=>(Math.round(x)>0?'+':'')+rs(x),pct=x=>(x<0?'−':'')+Math.abs(x).toFixed(1)+'%';
+const day=(s,o={day:'numeric',month:'short',year:'numeric'})=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d||1).toLocaleDateString('en-GB',o)};
+const mon=s=>day(s,{month:'long',year:'numeric'});
+const ABOUT={nifty50:'Fifty of India’s largest companies',midcap:'150 mid-sized Indian companies',smallcap:'Smaller companies, picked by a fund manager',gold:'Follows the price of gold',arbitrage:'The steadier part: earns from gaps between share and futures prices'};
+const SHORT={nifty50:'Nifty 50',midcap:'Midcap 150',smallcap:'Small cap',gold:'Gold',arbitrage:'Arbitrage'};
+const name=k=>SHORT[k]||D.sleeves[k].label,col=k=>`var(--${k},#8fa0d8)`;
+const cells=(head,rows)=>`<thead><tr>${head.map(([h,n])=>`<th${n?' class="n"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${head[i][0]}"${head[i][1]?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+const fund=(k,n)=>`<span class="dot" style="background:${col(k)}"></span><strong>${esc(n)}</strong><small>${esc(ABOUT[k]||D.sleeves[k].label)}</small>`;
+const own=D.funds.length>0,P=D.plan,gain=D.worth-D.put_in;
+const parts=own?D.funds.map(f=>({k:f.sleeve,v:f.worth})):P?P.buys.map(b=>({k:b.sleeve,v:b.amount})):[];
+const by={};parts.forEach(p=>by[p.k]=(by[p.k]||0)+p.v);
+const sum=Object.values(by).reduce((a,b)=>a+b,0),S=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+const block=([k,v],big)=>`<div class="block${big?' big':''}" style="flex-grow:${v};background:${col(k)}"><b>${esc(name(k))}</b><span>${rs(v)}<br>${(v/sum*100).toFixed(0)}%</span></div>`;
+const rest=S.slice(2);
+$('split').innerHTML=S.slice(0,2).map(s=>`<div style="flex-grow:${s[1]}">${block(s,1)}</div>`).join('')+(rest.length?`<div class="rest" style="flex-grow:${rest.reduce((a,s)=>a+s[1],0)}">${rest.map(s=>block(s)).join('')}</div>`:'');
+$('split').hidden=!S.length;
+const fig=(l,v,s='')=>`<div><small>${l}</small><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+if(own){
+ $('title').textContent=`${rs(D.worth)}, ${gain>=0?'up':'down'} ${rs(Math.abs(gain))} so far`;
+ $('lead').textContent=`Invested since ${mon(D.series[0][0])} in ${D.funds.length} mutual fund${D.funds.length>1?'s':''}.`;
+ const yr=D.xirr!=null;
+ $('figs').innerHTML=fig('Put in',rs(D.put_in))+fig(gain>=0?'Gain':'Loss',pct(Math.abs(gain)/D.put_in*100),'in total')+(yr?fig('Return',pct(D.xirr*100),'a year'):'')+fig('Same money in a Nifty 50 fund',rs(D.index_worth),yr&&D.index_xirr!=null?pct(D.index_xirr*100)+' a year':'');
+ $('funds').innerHTML=cells([['Fund'],['Put in',1],['Worth now',1],['Gain or loss',1],['Share',1],['Target',1]],D.funds.map(f=>[fund(f.sleeve,f.name),rs(f.put_in),rs(f.worth),signed(f.worth-f.put_in),f.share.toFixed(0)+'%',D.sleeves[f.sleeve].target+'%']));
+}else if(P){
+ $('title').textContent=`${rs(P.amount)} a month across ${P.buys.length} mutual funds`;
+ $('lead').textContent=`The plan for ${mon(P.month)}. Nothing has been bought yet; values and returns appear here after the first purchase.`;
+ $('heldh').textContent='The funds in the plan';
+ $('funds').innerHTML=cells([['Fund'],[mon(P.month),1],['Target',1]],P.buys.map(b=>[fund(b.sleeve,b.name),rs(b.amount),D.sleeves[b.sleeve].target+'%']));
+}else{$('lead').textContent='Nothing has been bought yet.';$('held').hidden=true}
+$('figs').hidden=!own;
+if(own&&P){$('next').hidden=false;$('nexth').textContent=`Planned for ${mon(P.month)}: ${rs(P.amount)}`;
+ $('plan').innerHTML=cells([['Fund'],['Amount',1]],P.buys.map(b=>[fund(b.sleeve,b.name),rs(b.amount)]))}
+if(D.purchases.length){$('bought').hidden=false;
+ const log=a=>cells([['Fund'],['Date',1],['Amount',1],['Units',1],['Price per unit',1]],a.map(r=>[`<span class="dot" style="background:${col(r.sleeve)}"></span>${esc(r.name)}${r.type==='sell'?' (sold)':''}`,day(r.date),rs(r.amount),r.units.toLocaleString('en-IN',{maximumFractionDigits:3}),'₹'+(r.amount/r.units).toFixed(2)]));
+ $('buys').innerHTML=log(D.purchases.slice(0,10));
+ if(D.purchases.length>10){$('olderd').hidden=false;$('older').innerHTML=log(D.purchases.slice(10))}}
+$('asof').textContent=`Prices as of ${day(D.priced_on)}, from AMFI.`;
+
+if(D.series.length>7){
+ const G=[['Portfolio','#f3f5fc',1],['Nifty 50 fund','#338ced',3],['Money put in','#8793bd',2]],X=D.series.map(r=>{const[y,m,d]=r[0].split('-');return Date.UTC(y,m-1,d)});
+ $('growth').hidden=false;
+ $('key').innerHTML=G.map(([n,c])=>`<span><i style="color:${c}"></i>${n}</span>`).join('');
+ const ends=D.series.filter((r,i)=>i===D.series.length-1||r[0].slice(0,7)!==D.series[i+1][0].slice(0,7)).reverse();
+ $('months').innerHTML=cells([['Month'],['Portfolio',1],['Nifty 50 fund',1],['Money put in',1]],ends.map(r=>[mon(r[0]),rs(r[1]),rs(r[3]),rs(r[2])]));
+ const svg=$('chart'),tip=$('tip');let W,x,y,at=D.series.length-1;const H=340,L=62,R=12,T=12,B=30;
+ const short=v=>v>=1e7?'₹'+ +(v/1e7).toFixed(1)+' cr':v>=1e5?'₹'+ +(v/1e5).toFixed(1)+' lakh':rs(v);
+ const draw=()=>{W=svg.clientWidth;if(!W)return;
+  const top=Math.max(...D.series.flatMap(r=>[r[1],r[2],r[3]])),raw=top/4,m=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].find(k=>k*m>=raw)*m,max=Math.ceil(top/step)*step;
+  x=i=>L+(X[i]-X[0])/(X[X.length-1]-X[0])*(W-L-R);y=v=>H-B-v/max*(H-T-B);
+  let s='';for(let v=0;v<=max+1;v+=step)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3765"/><text x="${L-8}" y="${y(v)+5}" text-anchor="end">${short(v)}</text>`;
+  const n=Math.max(2,Math.min(6,Math.floor((W-L)/130)));for(let k=0;k<n;k++){const t=X[0]+(X[X.length-1]-X[0])*k/(n-1);s+=`<text x="${L+(W-L-R)*k/(n-1)}" y="${H-6}" text-anchor="${k?k===n-1?'end':'middle':'start'}">${new Date(t).toLocaleDateString('en-GB',X[X.length-1]-X[0]<2e10?{day:'numeric',month:'short',timeZone:'UTC'}:{month:'short',year:'numeric',timeZone:'UTC'})}</text>`}
+  for(const[,c,j]of[...G].reverse())s+=`<path fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" d="${D.series.map((r,i)=>(i?(j===2?`H${x(i).toFixed(1)}V`:'L'+x(i).toFixed(1)+' '):'M'+x(i).toFixed(1)+' ')+y(r[j]).toFixed(1)).join('')}"/>`;
+  svg.innerHTML=s+'<g id="cross"></g>';tip.hidden=true};
+ const show=i=>{at=Math.max(0,Math.min(D.series.length-1,i));const r=D.series[at],px=x(at);
+  $('cross').innerHTML=`<line x1="${px}" x2="${px}" y1="${T}" y2="${H-B}" stroke="#aab4d6"/>`+G.map(([,c,j])=>`<circle cx="${px}" cy="${y(r[j])}" r="5" fill="${c}" stroke="#131e45" stroke-width="2"/>`).join('');
+  tip.innerHTML=`<span class="dim">${day(r[0])}</span>`+G.map(([n,c,j])=>`<div><span><i style="display:inline-block;width:14px;border-top:3px solid ${c};vertical-align:middle;margin-inline-end:8px"></i>${n}</span><b>${rs(r[j])}</b></div>`).join('');
+  tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(W-w,px+w+16>W?px-w-14:px+14))+'px'};
+ const hide=()=>{$('cross').innerHTML='';tip.hidden=true};
+ svg.addEventListener('pointermove',e=>{const p=e.clientX-svg.getBoundingClientRect().left;let b=0;X.forEach((_,i)=>{if(Math.abs(x(i)-p)<Math.abs(x(b)-p))b=i});show(b)});
+ svg.addEventListener('pointerleave',hide);svg.addEventListener('focus',()=>show(at));svg.addEventListener('blur',hide);
+ svg.addEventListener('keydown',e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();show(at+k)}});
+ const ro=new ResizeObserver(draw);ro.observe(svg);draw();
+}
+}</script></body></html>

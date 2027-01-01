@@ -82,5 +82,5 @@ including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and ter
 
 ## 6. Software status
 
-- **Tests:** 105 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
+- **Tests:** 109 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
 - **Commands:** `plan`, `confirm`, `record`, `choose`, `review`, `harvest`, `audit`, `import-cas`, `backtest`.

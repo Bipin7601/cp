@@ -68,6 +68,7 @@ Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
 | `mfpm/config.py` | load and validate config, resolve `tax_class` |
 | `mfpm/amfi.py` | AMFI prices/AMC/ISIN, performance/IR, TER/BER + CSV fallback, bridged history cache |
 | `mfpm/quant.py` | daily-NAV 3Y rolling beat rate, downside capture, Sortino, negative 90d check, style R², overlap |
+| `mfpm/dashboard.py`, `dashboard.html` | one page of holdings, growth and purchases, written to `private/` |
 | `mfpm/select.py` | `tracking`, `quality_active`, `arbitrage`, `cheapest`, AMC cap, anti-whiplash review |
 | `mfpm/allocate.py` | inflow-only monthly split, drift diagnostics (`sip_months_to_fix`), LTCG sell-rebalance |
 | `mfpm/ledger.py` | CSV ledger, 0.005% stamp duty, FIFO lots |

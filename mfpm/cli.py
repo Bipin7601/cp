@@ -8,6 +8,7 @@
     python -m mfpm harvest                                   March ₹1.25L tax-free FIFO LTCG harvest plan
     python -m mfpm audit                                     AMC caps, style-overlap R² & tax structure audit
     python -m mfpm import-cas statement.pdf [--apply]           on your own computer only
+    python -m mfpm dashboard                                 shareable page of what you own
     python -m mfpm backtest [--years 7]                      post-tax historical replay vs Nifty 50
 """
 
@@ -18,7 +19,7 @@ import getpass
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from . import config, report
+from . import config, dashboard, report
 from .errors import DataError
 from .manager import Manager
 
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("review")
     sub.add_parser("harvest")
     sub.add_parser("audit")
+    sub.add_parser("dashboard")
     a = sub.add_parser("import-cas")
     a.add_argument("pdf")
     a.add_argument("--password", help="leave out to be asked for it, so it is not saved in your command history")
@@ -77,6 +79,11 @@ def main(argv: list[str] | None = None) -> int:
             print(report.harvest_report(m.harvest()))
         elif args.cmd == "audit":
             print(report.audit_report(m.audit()))
+        elif args.cmd == "dashboard":
+            m.folder.mkdir(parents=True, exist_ok=True)
+            f = m.folder / "dashboard.html"
+            f.write_text(dashboard.page(dashboard.build(m)), encoding="utf-8")
+            print(f"Wrote {f}")
         elif args.cmd == "import-cas":
             print(report.cas_report(m.import_cas(args.pdf, args.password if args.password is not None else getpass.getpass("Statement password: "), apply=args.apply)))
         elif args.cmd == "backtest":

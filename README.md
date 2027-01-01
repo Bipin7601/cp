@@ -9,6 +9,7 @@ It never places orders. For personal use; not investment advice.
     python -m mfpm review                                      # half-yearly (Jan & Jul) fund check + 2-strike watchlist
     python -m mfpm harvest                                     # March ₹1.25L tax-free LTCG harvest
     python -m mfpm audit                                       # AMC caps, style R² & tax audit
+    python -m mfpm dashboard                                   # shareable page of what you own
     python -m mfpm import-cas cas.pdf                          # check against your statement (own computer only)
     python -m mfpm backtest --years 7                          # post-tax historical replay vs Nifty 50
 
