@@ -1,62 +1,83 @@
 # Mutual fund portfolio manager: design
 
-Date: 2027-01-01
+Date: 2027-01-01 (v2 — institutional upgrade)
 
 ## Why
-One person investing a fixed amount every month wants a portfolio manager that says which mutual
-funds to hold, how much to put in each, and when something needs changing. Medium to high risk,
-10+ year horizon (assumed).
+One retail investor in India investing ₹25,000/month wants a deterministic portfolio manager that says
+which mutual funds to hold, how much to put in each, when to harvest taxes, and when anything needs
+changing. Confirmed profile: medium-to-high risk, 7–10+ year horizon, 30% income tax slab, non-Demat
+Statement of Account (SOA) execution (MFCentral / Kuvera / Groww / AMC direct).
 
 ## What it does
-- **Monthly:** says exactly how much to put in each fund. New money goes to whatever is below target.
-- **Yearly:** reviews each fund on size, cost and performance against its own benchmark.
-- **Always:** compares the portfolio with the same money put into a plain Nifty 50 index fund.
+- **Monthly (`plan`):** allocates new money strictly to underweight sleeves (zero-tax inflow rebalancing),
+  surfaces February/March ₹1.25L tax-gain harvesting opportunities, and suggests LTCG-only partial
+  sell-rebalancing *only* when an asset class drifts >7.5 points *and* excess exceeds 9× monthly SIP.
+- **Yearly (`review` & `audit`):** checks size, tracking shortfall, anti-whiplash rolling consistency,
+  AUM liquidity bloat, AMC concentration (≤35% multi-sleeve cap), and Small-Cap style R² vs Large/Mid.
+- **March (`harvest`):** computes exact FIFO >12-month, zero-exit-load equity units to redeem and
+  same-day re-buy to step up cost basis under the ₹1,25,000/FY Section 112A LTCG exemption.
+- **Statement sync (`import-cas`):** parses password-protected CAMS/KFintech CAS PDFs 100% locally via
+  `casparser`, flags Regular-plan commission drag, matches Direct Growth schemes by ISIN, and reconciles
+  registrar unit balances.
+- **Post-tax replay (`backtest`):** replays the configured plan month-by-month with 0.005% stamp duty,
+  March ₹1.25L LTCG harvesting, terminal liquidation tax, and Arbitrage-vs-Debt tax alpha.
 
 ## What it does not do
 - Place orders, hold any broker login, or use the Kite API.
-- Predict markets, time entries, or let a language model pick funds or amounts.
+- Predict markets, time entries, or let a language model invent fund names, NAVs, or amounts.
 - Act as registered investment advice for anyone else.
 
-## Approaches considered
-1. **Rules in code, Claude runs and explains them (chosen).** Repeatable, testable, auditable.
-2. Web dashboard. More upkeep, no better decisions. Possible later.
-3. Claude picks funds freely. Rejected: not repeatable, and the evidence is against it.
+## Portfolio structure (5 sleeves, 80/10/10)
+| Sleeve | Target | Asset (risk) | Tax class | Rule |
+|---|---|---|---|---|
+| `nifty50` | 45% | equity | equity | `tracking` (3Y/5Y shortfall + 0.02% stability/AUM tie-break) |
+| `midcap` | 25% | equity | equity | `tracking` (0% stock overlap with Nifty 50 by NSE index rules) |
+| `smallcap` | 10% | equity | equity | `quality_active` (₹2,500–₹25,000 Cr cap, 3Y/5Y beat, rolling beat + DCR + AMFI IR + TER) |
+| `gold` | 10% | gold | gold | `tracking` (Direct Growth FoF, 24-month LTCG clock) |
+| `arbitrage` | 10% | debt | equity | `arbitrage` (≥₹5,000 Cr, SEBI BER ≤0.45%, highest 3Y/5Y net return, ≤5% neg 90d windows) |
 
-## Evidence behind the rules
-- Ranking funds on past performance within a category (6 methods, 2009-2026, dead funds included):
-  ~30% of top-quartile funds stayed there against 25% by chance; best edge 0.6-0.7%/yr, not
-  distinguishable from luck. So performance rank is never used to choose between active funds.
-- AMFI data at 31-Dec-2026, direct plans still open, share beating own benchmark over 10 years:
-  large cap 54%, mid cap 50%, small cap 92% (12 of 13). So large and mid use index funds and small
-  cap uses an active fund. Caveat: closed funds are missing from this figure.
-
-## Selection rules
-- **Index funds and gold:** same benchmark, so choose the smallest average shortfall against the
-  benchmark over 3 and 5 years. Needs the minimum size and both histories.
-- **Active and debt funds:** must meet size and history limits (active must also be ahead of its
-  benchmark over 5 and 10 years). Among those, choose the **cheapest**: cost is known in advance,
-  future performance is not.
-- **Stay put:** a fund already held is kept unless the review flags it. No churn for tiny gains.
+## Key institutional upgrades over v1
+1. **Arbitrage replaces Corporate Bond (Section 50AA fix):** At a 30% slab (+4% cess = 31.2%), pure debt
+   funds lose nearly a third of every rupee gained regardless of holding period. Arbitrage funds carry
+   `asset: debt` for 80/10/10 drift monitoring but `tax_class: equity` for Section 112A taxation
+   (13.0% effective LTCG >12m + shared ₹1.25L/FY exemption, 1-month 0.25% exit load).
+2. **SEBI 2026 BER vs Total TER for Arbitrage:** Under SEBI's 2026 disclosure rules, Arbitrage `D_TER`
+   includes ~0.9%–1.8% pass-through NSE F&O STT (`D_StatutoryLevies`) already deducted from NAV returns.
+   Capping `D_BER` (Base Expense Ratio, `cost_kind: ber`) at 0.45% controls the AMC's fee without
+   penalizing active-roll funds that earn higher net spreads.
+3. **Quality-Active Small-Cap replaces "cheapest TER":** SEBI's slab-based TER rules make bloated
+   ₹31,000+ Cr small-cap funds artificially cheapest. Capping AUM at ₹25,000 Cr and scoring on daily-NAV
+   3Y rolling beat rate (35%), downside capture (25%), AMFI Information Ratio (25%), and TER/AUM
+   efficiency (15%) avoids liquidity bloat and selects consistent downside-protective managers.
+4. **Anti-whiplash review & two-regime rebalancing:** Active funds are not fired on brief point-to-point
+   lag while rolling 3Y beat rate remains ≥50%; large portfolios (>9× monthly SIP excess beyond 7.5pt
+   drift) get an LTCG-only partial sell option when monthly SIPs alone can no longer restore balance.
+5. **Resilient free data:** AMFI `NAVAll.txt` (capturing official AMC and ISIN), AMFI `fundperformance`
+   (including official `ir3YrDirect`/`ir5YrDirect`), AMFI TER API with automatic failover to
+   `captn3m0/india-mutual-fund-ter-tracker` CSV, and `mfapi.in` bridged with AMFI's recent NAV history.
 
 ## Structure
 | File | Job |
 |---|---|
-| `config/plan.yaml` | every number and rule setting |
-| `mfpm/config.py` | load and validate it |
-| `mfpm/amfi.py` | download and parse AMFI / mfapi.in data |
-| `mfpm/select.py` | choose and review funds |
-| `mfpm/allocate.py` | split the month's money, detect drift |
-| `mfpm/ledger.py` | transactions, units, lots |
-| `mfpm/tax.py` | tax estimate before any suggested sale |
-| `mfpm/returns.py` | money-weighted return, Nifty 50 comparison |
-| `mfpm/report.py`, `mfpm/cli.py` | the report and the commands |
+| `config/plan.yaml` | every number, sleeve rule, tax rate, and cap |
+| `mfpm/config.py` | load and validate config, resolve `tax_class` |
+| `mfpm/amfi.py` | AMFI prices/AMC/ISIN, performance/IR, TER/BER + CSV fallback, bridged history cache |
+| `mfpm/quant.py` | daily-NAV 3Y rolling beat rate, downside capture, Sortino, negative 90d check, style R², overlap |
+| `mfpm/select.py` | `tracking`, `quality_active`, `arbitrage`, `cheapest`, AMC cap, anti-whiplash review |
+| `mfpm/allocate.py` | inflow-only monthly split, drift diagnostics (`sip_months_to_fix`), LTCG sell-rebalance |
+| `mfpm/ledger.py` | CSV ledger, 0.005% stamp duty, FIFO lots |
+| `mfpm/tax.py` | FY 2026-27 LTCG/STCG, 15% equity surcharge cap, realized FY LTCG tracker, FIFO March harvester |
+| `mfpm/cas.py` | offline `casparser` CAMS/KFintech CAS PDF audit, Regular-plan detector, unit reconciler |
+| `mfpm/backtest.py` | pre-tax & post-tax monthly replay with March harvesting and Arbitrage-vs-Debt tax comparison |
+| `mfpm/returns.py` | money-weighted XIRR and Nifty 50 same-cash-flow benchmark |
+| `mfpm/manager.py`, `mfpm/report.py`, `mfpm/cli.py` | orchestration, plain-language Markdown reports, CLI |
 
 ## Failure behaviour (must hold)
-- Missing, stale or mismatched data stops the run with a clear message. Nothing is guessed.
-- The month's amounts always add up to exactly the contribution.
-- A month cannot be recorded twice by accident.
-- A held fund that disappears (merged or renamed) is reported, not silently dropped.
+- Missing, stale or mismatched data stops the run with `Stopped:` and a clear reason. Nothing is guessed.
+- Monthly purchase amounts always add up to exactly the contribution and respect `min_purchase`.
+- A month cannot be confirmed twice by accident; `choose` rejects Regular, IDCW, Dividend, Payout, and Bonus plans.
+- A held fund that disappears (merged or renamed) stops the run rather than silently dropping units.
 
 ## Privacy
-This repository is public. Holdings live in `private/` (git-ignored) or wherever `MFPM_PRIVATE`
-points, and are never committed here.
+This repository is public. Holdings, plans, and reports live in `private/` (git-ignored) or wherever
+`MFPM_PRIVATE` points, and are never committed here.

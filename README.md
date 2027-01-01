@@ -4,9 +4,13 @@ Says which Indian mutual funds to buy each month and how much, using fixed rules
 It never places orders. For personal use; not investment advice.
 
     pip install -r requirements.txt
-    python -m mfpm plan                                # what to buy this month
-    python -m mfpm confirm 2027-01 --on 2027-01-05     # record it once bought
-    python -m mfpm review                              # yearly fund check
+    python -m mfpm plan                                        # what to buy this month
+    python -m mfpm confirm 2027-01 --on 2027-01-05             # record it once bought
+    python -m mfpm review                                      # yearly fund check
+    python -m mfpm harvest                                     # March ₹1.25L tax-free LTCG harvest
+    python -m mfpm audit                                       # AMC caps, style R² & tax audit
+    python -m mfpm import-cas cas.pdf --password PASS          # offline CAMS/KFintech CAS audit
+    python -m mfpm backtest --years 7                          # post-tax historical replay vs Nifty 50
 
 Settings are in `config/plan.yaml`. How it decides, and why: `docs/design.md`.
 Your holdings are kept in `private/`, which is never committed.

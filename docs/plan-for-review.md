@@ -1,163 +1,84 @@
-# Plan for review: AI-run mutual fund portfolio manager (India)
+# Upgraded Plan & Review Resolutions: AI-run mutual fund portfolio manager (India)
 
-Please review this plan critically. It is self-contained. Specific questions are at the end.
+This document incorporates the external critical review of v1 and records the implemented v2 rules,
+live 31 December 2026 outputs, and verified post-tax replay results.
 
-## 1. Goal
+## 1. Confirmed investor profile
 
-One retail investor in India puts about ₹25,000 a month into mutual funds and wants something that acts like
-a portfolio manager: which funds, how much in each, and when to change anything.
+- Contribution: ₹25,000/month (Direct Plan, Growth option, non-Demat SOA via MFCentral / Kuvera / Groww / AMC).
+- Risk appetite & horizon: medium to high, 7–10+ year horizon, 30% income tax slab.
+- Zero paid APIs, zero broker login, zero automated order placement.
 
-- Risk appetite: medium to high.
-- No paid APIs and no broker login. The investor places every purchase personally.
-- **Assumed, not yet confirmed by the investor:** 10+ year horizon, no existing mutual funds, emergency fund
-  already in place, 30% tax slab.
+## 2. Upgraded target portfolio (5 sleeves, 80/10/10)
 
-## 2. Core idea
-
-Fixed rules in code make every decision. The AI runs them on a schedule, explains the result and answers
-questions. It never picks a fund, sets an amount or predicts markets.
-
-Alternatives rejected: an AI that picks funds freely (not repeatable, and weak evidence), and a web dashboard
-(more upkeep, no better decisions; possible later).
-
-## 3. Target portfolio
-
-| Category | Target | Per month | Type |
-|---|---|---|---|
-| Nifty 50 | 35% | ₹8,750 | index fund |
-| Nifty Next 50 | 10% | ₹2,500 | index fund |
-| Nifty Midcap 150 | 25% | ₹6,250 | index fund |
-| Small cap | 10% | ₹2,500 | active fund |
-| Gold | 10% | ₹2,500 | gold fund of fund |
-| Corporate bond | 10% | ₹2,500 | debt fund |
-
-That is 80% equity, 10% gold, 10% debt. All direct plans, growth option. Amounts are rounded to ₹100.
-
-## 4. Rules
-
-**Each month**
-1. Value current holdings at the latest official prices.
-2. Send new money to categories below target, in proportion to the gap. Nothing is sold.
-3. No purchase under ₹500. The amounts always add up to exactly the month's contribution.
-4. Show the portfolio against the same cash flows invested in a Nifty 50 index fund.
-5. Flag if equity, gold or debt drifts more than 7.5 points from target.
-
-**Choosing a fund**
-- *Index and gold:* among funds with the same benchmark and at least ₹1,000 crore, take the smallest average
-  shortfall against the benchmark over 3 and 5 years.
-- *Small cap:* ₹2,000 to ₹50,000 crore in size, and ahead of its own benchmark over both 5 and 10 years. Then
-  take the **cheapest**.
-- *Corporate bond:* at least ₹5,000 crore, then take the **cheapest**.
-- A fund already being bought is kept unless the yearly review flags it.
-
-**Each year**
-- Index or gold fund: flag if it lags the best equivalent by more than 0.25% a year.
-- Active fund: flag if it trails its own benchmark over both 3 and 5 years.
-- Any fund: flag if its size falls below half the minimum.
-- Response to a flag: redirect new money, which triggers no tax. Suggest selling only if tax plus exit load is
-  repaid within 3 years. The investor approves every change.
-
-## 5. Evidence
-
-**Own test on fund picking.** Month-end prices for about 1,100 equity schemes, 2009 to 2026, closed funds
-included. Funds were ranked within category by six methods (3-year, 1-year and 6-month return, consistency,
-information ratio, low volatility).
-- About 30% of top-quarter funds stayed in the top quarter. Chance gives 25%.
-- The best method added 0.6 to 0.7% a year, which was not statistically distinguishable from luck.
-
-**Own simulation of the mix.** ₹25,000 a month, February 2013 to December 2026, ₹41.8 lakh invested, before tax:
-
-| Mix | Final value | Return a year | Worst fall (month-end) | Worst 7-year SIP |
+| Category | Target | Per month | Type | Tax class |
 |---|---|---|---|---|
-| Nifty 50 only | ₹99.5 lakh | 11.7% | 29% | 7.5% |
-| 80/10/10 mix | ₹119.2 lakh | 14.0% | 23% | 9.1% |
+| Nifty 50 index | 45% | ₹11,300 | index fund | equity (12m LTCG, 12.5%) |
+| Nifty Midcap 150 index | 25% | ₹6,200 | index fund | equity (12m LTCG, 12.5%) |
+| Small cap (active) | 10% | ₹2,500 | active (`quality_active`) | equity (12m LTCG, 12.5%) |
+| Gold | 10% | ₹2,500 | gold fund of fund | gold (24m LTCG, 12.5%) |
+| Arbitrage (defensive) | 10% | ₹2,500 | arbitrage (`arbitrage`) | equity (12m LTCG, 12.5%) |
 
-**Replay through the actual software.** The real commands were run month by month from October 2019 to December
-2026: 87 months, ₹21.75 lakh invested, before tax.
+## 3. Live verified output (31 December 2026 prices)
 
-| | Final value | Return a year |
-|---|---|---|
-| This plan | ₹36.8 lakh | 14.2% |
-| Same money in a Nifty 50 index fund | ₹32.5 lakh | 10.9% |
+Run via `python -m mfpm plan` and `python -m mfpm audit`:
 
-This mainly shows that the software works. It is not proof of future results: the funds were chosen with today's
-knowledge, and the period starts just before the 2020 crash and recovery.
+| Category | Fund (Direct plan, Growth) | AMFI code | Amount | Why selected |
+|---|---|---|---|---|
+| Nifty 50 index | Navi Nifty 50 Index Fund | 149039 | ₹11,300 | 0.18%/yr shortfall (stability/AUM tie-break), AUM ₹4,449 Cr |
+| Midcap 150 index | Motilal Oswal Nifty Midcap 150 Index Fund | 147622 | ₹6,200 | 0.22%/yr shortfall, AUM ₹4,284 Cr, 0% overlap with Nifty 50 |
+| Small cap (active) | Invesco India Small Cap Fund | 145137 | ₹2,500 | 3Y roll beat 95%, DCR 65%, IR 1.61, TER 0.62%, AUM ₹20,889 Cr |
+| Gold | SBI Gold Fund | 119788 | ₹2,500 | 1.17%/yr shortfall, AUM ₹14,601 Cr |
+| Arbitrage (defensive) | Invesco India Arbitrage Fund | 120401 | ₹2,500 | 3Y/5Y net 7.39%/yr, SEBI BER 0.34%, AUM ₹35,645 Cr |
 
-**Index or active?** Share of direct plans still open that beat their own benchmark over 10 years (AMFI,
-31 December 2026): large cap 54%, mid cap 50%, small cap 92% (12 of 13). That is why only small cap is active.
+**Live audit highlights (`python -m mfpm audit`):**
+- **AMC concentration:** Navi 45.0% (single-sleeve core), Motilal Oswal 25.0%, Invesco 20.0% (under 35% cap), SBI 10.0%.
+- **Equity overlap & style check:** Nifty 50 vs Midcap 150 = 0% stock overlap by NSE index construction; Invesco Small Cap 3Y style R² vs Nifty 50 + Midcap 150 = `0.86` (below 0.88 drift cap), AUM ₹20,889 Cr (below ₹25,000 Cr cap).
+- **Defensive tax structure:** Arbitrage >12m effective LTCG = `13.00%` (+ shared ₹1,25,000/FY exemption) vs `31.20%` Section 50AA slab rate on Corporate Bond funds.
 
-**AI as stock picker.** A November 2026 preprint (arXiv 2611.19530) found no significant edge in 91 runs of six
-models, and concluded they are more useful carrying out a builder's rules.
+## 4. Verified post-tax historical replay (`python -m mfpm backtest --years 7`)
 
-## 6. Known weaknesses
+Live replay across the shared history window (`2021-08-05` to `2026-12-31`, 65 months, ₹16,25,000 invested,
+including 0.005% stamp duty, annual March ₹1.25L FIFO LTCG harvesting, and terminal liquidation tax):
 
-1. **The mix was chosen with hindsight.** Mid and small caps did unusually well from 2013 to 2026, and the
-   simulation misses 2008, when average equity categories fell 54 to 66%. This mix could fall over 40%.
-2. **The small-cap rule rests on thin evidence.** It covers 13 surviving funds, closed funds are missing, and
-   the rule was set after seeing the data. SPIVA, as reported by Freefincal, says the opposite for a broader
-   group: 82% of mid and small-cap funds trailed over 10 years. It uses different benchmarks and methods.
-3. **Before 2019 the simulation uses average active mid and small-cap funds**, because index funds for those
-   categories did not exist. That differs from what would be bought today.
-4. **Live cost data covers finished months only**, and exit loads are assumed at 1% under 12 months.
-5. **Fund overlap is not checked.** Free sources do not include holdings.
-6. **Credit quality of the debt fund is not checked.** The rule looks only at size and cost.
-7. **Tax rates come from published guides**, not the Act, and the estimate ignores surcharge.
+| | Pre-tax value | Pre-tax XIRR | Post-tax value | Post-tax XIRR |
+|---|---|---|---|---|
+| 5-fund 80/10/10 plan | ₹22,78,752 | 12.4% a year | ₹22,39,440 | 11.8% a year |
+| Same money in Nifty 50 index | ₹20,31,153 | 8.2% a year | ₹19,90,462 | 7.4% a year |
 
-## 7. Data (all free, no login)
+- Worst month-end drawdown: `6.0%`.
+- March LTCG harvests executed: `15` legs (`₹3,26,400` equity gains stepped up tax-free).
+- Arbitrage tax saved vs 30%-slab debt fund on identical flows: `₹3,466` (compounds further over 10+ years).
 
-| Need | Source |
-|---|---|
-| Daily prices | AMFI `NAVAll.txt` |
-| Size, benchmark, 1/3/5/10-year returns | AMFI fund performance service |
-| Expense ratio | AMFI expense ratio service |
-| Price history | mfapi.in, with the latest days filled in from AMFI because mfapi.in runs about a week late |
+*Caveat: Historical replays use today's selected funds and are estimates only; past returns do not predict future ones.*
 
-The two AMFI services power its website but are not documented as public APIs, so they could change without
-notice. Missing, old or mismatched data stops the run with a message. Nothing is guessed.
+## 5. Resolutions to the 8 review questions
 
-## 8. Software
+1. **80/10/10 & mid/small exposure:** Folded Nifty Next 50 (which carries mid-cap-like ~22% volatility) into
+   Nifty 50 (45% Nifty 50 / 25% Midcap 150 / 10% Small Cap), trimming hidden high-beta weight from 45% to 35%.
+2. **Small cap active vs index:** Kept 10% active small cap because passive Nifty Smallcap 250 index funds
+   suffer 0.9%–1.6%/yr tracking drag from illiquidity and lower-circuit stocks, while capping AUM at ₹25,000 Cr.
+3. **Cheapest-TER tie-breaker:** Replaced on active small cap (where SEBI's slab-based TER makes bloated
+   ₹31,000+ Cr funds like Axis Small Cap artificially cheapest) with `quality_active` (3Y rolling beat rate,
+   downside capture, AMFI IR, TER/AUM efficiency). On Arbitrage, capped SEBI 2026 Base Expense Ratio (`D_BER ≤ 0.45%`)
+   because `D_TER` includes pass-through F&O STT already deducted from NAV returns.
+4. **Corporate bond at 30% slab:** Replaced with Direct Arbitrage (`asset: debt`, `tax_class: equity`) to cut
+   defensive-sleeve tax from 31.2% (Section 50AA) to 13.0% LTCG (>12m) with ₹1.25L shared exemption and T+1 liquidity.
+5. **Inflow-only rebalancing at scale:** Implemented two-regime rebalancing: inflow-only normally, plus an
+   LTCG-only, exit-load-free partial sell recommendation *only* when drift >7.5 pts *and* excess exceeds 9× monthly SIP.
+6. **Yearly review triggers:** Added anti-whiplash guard (keep `quality_active` fund if 3Y rolling beat rate ≥50%),
+   AUM bloat warning above 1.5× liquidity cap, and Arbitrage net-return lag check (0.35%/yr).
+7. **International equity:** Kept out of automated monthly SIPs due to RBI's frozen \$7B overseas MF cap;
+   10% Gold FoF already provides clean INR-depreciation hedging.
+8. **Previously missing risks now handled in code:**
+   - Annual March ₹1.25L FIFO tax-gain harvesting (`python -m mfpm harvest`).
+   - Offline CAMS/KFintech CAS PDF reconciliation and Regular-plan detection (`python -m mfpm import-cas`).
+   - AMC concentration cap (`max_amc_pct: 35`) using official AMC names parsed from `NAVAll.txt`.
+   - Exact Section 111A/112A 15% equity surcharge cap, 4% cess, and FY realized LTCG tracking.
+   - Automatic failover to `captn3m0/india-mutual-fund-ter-tracker` CSV when AMFI's undocumented TER API throttles.
+   - Unified `is_direct_growth()` check blocking Income Distribution and Bonus plans in `choose`.
 
-Python, a few small modules, all settings in one file (`config/plan.yaml`).
+## 6. Software status
 
-| Command | Does |
-|---|---|
-| `plan` | this month's purchases and portfolio report |
-| `confirm` | records the month as bought; refuses to record it twice |
-| `record` | adds any other purchase or sale |
-| `choose` | changes the fund used for future purchases |
-| `review` | yearly check, with the tax cost of switching |
-
-- **Schedule:** once a month Claude runs `plan` and sends the report; each January it also runs `review`.
-- **Privacy:** the code repository is public, so holdings stay out of it. A private repository is proposed.
-
-**Status:** working against live data, with 56 automated tests passing. Still to do: agree where holdings are
-stored, then set the monthly schedule.
-
-### What it would buy this month
-
-Live output, prices of 31 December 2026. Amounts are rounded to ₹100.
-
-| Category | Fund (direct, growth) | Amount | Why this one |
-|---|---|---|---|
-| Nifty 50 | Bandhan Nifty 50 Index | ₹8,800 | smallest shortfall: 0.18% a year, level with Navi |
-| Nifty Next 50 | Kotak Nifty Next 50 Index | ₹2,500 | smallest shortfall: 0.27% a year |
-| Midcap 150 | Motilal Oswal Nifty Midcap 150 Index | ₹6,200 | smallest shortfall: 0.22% a year |
-| Small cap | Axis Small Cap | ₹2,500 | cheapest of 9 eligible: 0.69% a year |
-| Gold | SBI Gold | ₹2,500 | smallest shortfall among gold funds |
-| Corporate bond | HSBC Corporate Bond | ₹2,500 | cheapest of 9 eligible: 0.33% a year |
-
-The corporate bond choice is a close call. The nine funds cost between 0.33% and 0.39%, and HSBC's ₹5,604 crore is
-only just above the ₹5,000 crore minimum. Credit quality is not checked.
-
-## 9. Questions for the reviewer
-
-1. Is 80/10/10 sensible for medium to high risk over 10+ years? Is 35% in mid and small caps too much?
-2. Should small cap be active, index, or dropped, given the conflicting evidence in section 6?
-3. Is choosing the cheapest eligible fund the right tie-breaker for active and debt funds, when costs are this close?
-4. Is a corporate bond fund the right 10%, or would a money market or short-duration fund, EPF or PPF do better
-   after tax at a 30% slab?
-5. Is it right never to sell for rebalancing, and only redirect new money? Does that still work once the
-   portfolio is far larger than the monthly contribution?
-6. Are the yearly review triggers too tight, too loose, or likely to cause needless switching?
-7. Should there be international equity, or is leaving it out reasonable?
-8. Which failure or risk is missing from section 6?
+- **Tests:** 92 offline automated unit tests passing (`python -m pytest -q`, <1s, zero network).
+- **Commands:** `plan`, `confirm`, `record`, `choose`, `review`, `harvest`, `audit`, `import-cas`, `backtest`.

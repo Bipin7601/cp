@@ -12,12 +12,18 @@ Code decides, Claude runs it and explains it. Design and reasons: `docs/design.m
 
 ## Monthly run
 1. `pip install -q -r requirements.txt`, then `python -m mfpm plan`.
-2. Send the report, leading with what to buy. Mention anything under "Needs attention".
+2. Send the report, leading with what to buy. Mention anything under "Needs attention" (including drift or March harvest prompts).
 3. Only after the user says they have invested: `python -m mfpm confirm YYYY-MM --on YYYY-MM-DD`.
    If they bought something different, use `record` for each purchase instead, with units from their statement.
 
 ## Every January
-`python -m mfpm review`. Explain any flag and what switching costs. After the user agrees, run `choose`.
+`python -m mfpm review` and `python -m mfpm audit`. Explain any flag, AMC concentration, style R², and what switching costs. After the user agrees, run `choose`.
+
+## Every March (before March 25)
+`python -m mfpm harvest`. Show the exact FIFO units to redeem and same-day re-buy to use the ₹1,25,000 tax-free Section 112A LTCG exemption. Never execute orders; record legs via `record` only after the user confirms.
+
+## Statement reconciliation (on user request)
+`python -m mfpm import-cas path/to/cas.pdf --password PASS` (dry-run audit first; pass `--apply` only after the user approves).
 
 ## Development
 `python -m pytest -q`. Tests need no network. Write the failing test first.

@@ -1,5 +1,4 @@
 """The whole monthly cycle, with fake market data in place of the network."""
-import json
 from datetime import date, timedelta
 
 import pytest
@@ -9,7 +8,7 @@ from mfpm.errors import DataError
 from mfpm.manager import Manager
 
 DAY = date(2027, 1, 4)
-CODES = {"nifty50": 1, "next50": 2, "midcap": 3, "smallcap": 4, "gold": 5, "debt": 6}
+CODES = {"nifty50": 1, "midcap": 3, "smallcap": 4, "gold": 5, "arbitrage": 6}
 
 
 @pytest.fixture
@@ -19,20 +18,43 @@ def world(monkeypatch, tmp_path):
     w = dict(nav=nav, lag=0.0, cfg=cfg, dir=tmp_path, hide=set())
 
     def prices():
-        return {c: dict(name=f"Fund {c}", plan="Direct Plan", option="Growth", nav=n, date=DAY)
-                for c, n in w["nav"].items() if c not in w["hide"]}
+        return {
+            c: dict(
+                name=f"Fund {c}",
+                plan="Direct Plan",
+                option="Growth",
+                nav=n,
+                date=DAY,
+                isin=f"INF000K000{c:02d}",
+                amc=f"AMC {c} Mutual Fund",
+            )
+            for c, n in w["nav"].items()
+            if c not in w["hide"]
+        }
 
     def perf(category, sub, on):
         sl = [(k, s) for k, s in cfg["sleeves"].items() if s["source"] == dict(category=category, sub_category=sub)]
-        mk = lambda c, s, r: dict(name=f"Fund {c}", benchmark=s.get("benchmark", "X"), size_cr=10000, nav=w["nav"][c],
-                                  r={1: r, 3: r, 5: r, 10: r}, b={1: 10., 3: 10., 5: 10., 10: 10.})
-        out = [mk(CODES[k], s, (9.9 if s["rule"] == "tracking" else 11.0) - (w["lag"] if k == "midcap" else 0)) for k, s in sl]
+        mk = lambda c, s, r: dict(
+            name=f"Fund {c}",
+            benchmark=s.get("benchmark", "X"),
+            size_cr=10000,
+            nav=w["nav"][c],
+            r={1: r, 3: r, 5: r, 10: r},
+            b={1: 10.0, 3: 10.0, 5: 10.0, 10: 10.0},
+            ir={1: 0.6, 3: 0.6, 5: 0.6, 10: 0.6},
+        )
+        out = [
+            mk(CODES[k], s, (9.9 if s["rule"] == "tracking" else 11.0) - (w["lag"] if k == "midcap" else 0))
+            for k, s in sl
+        ]
         return out + [mk(7, cfg["sleeves"]["midcap"], 9.8)] if sub == 38 else out
 
     monkeypatch.setattr(amfi, "prices", prices)
     monkeypatch.setattr(amfi, "performance", perf)
-    monkeypatch.setattr(amfi, "costs", lambda ns, on: {n: 0.5 for n in ns})
-    monkeypatch.setattr(amfi, "history", lambda c: [(DAY - timedelta(days=400 - i), w["nav"].get(c, 10.0)) for i in range(401)])
+    monkeypatch.setattr(amfi, "costs", lambda ns, on, kind="ter": {n: 0.3 for n in ns})
+    monkeypatch.setattr(
+        amfi, "history", lambda c: [(DAY - timedelta(days=400 - i), w["nav"].get(c, 10.0)) for i in range(401)]
+    )
     w["m"] = lambda day=DAY: Manager(cfg, day, tmp_path)
     return w
 
@@ -60,13 +82,15 @@ def test_failed_confirm_records_nothing(world, monkeypatch):
 
 
 def test_held_fund_is_kept_even_if_another_becomes_best(world):
-    world["m"]().plan(); world["m"]().confirm("2027-01", DAY)
+    world["m"]().plan()
+    world["m"]().confirm("2027-01", DAY)
     world["lag"] = 5.0
     assert {b["sleeve"]: b["code"] for b in world["m"]().plan()["buys"]}["midcap"] == 3
 
 
 def test_review_flags_laggard_and_choice_redirects_new_money(world):
-    world["m"]().plan(); world["m"]().confirm("2027-01", DAY)
+    world["m"]().plan()
+    world["m"]().confirm("2027-01", DAY)
     assert all(r["reason"] is None for r in world["m"]().review())
     world["lag"] = 1.0
     bad = [r for r in world["m"]().review() if r["reason"]]
@@ -79,7 +103,8 @@ def test_review_flags_laggard_and_choice_redirects_new_money(world):
 
 
 def test_merged_fund_stops_the_run(world):
-    world["m"]().plan(); world["m"]().confirm("2027-01", DAY)
+    world["m"]().plan()
+    world["m"]().confirm("2027-01", DAY)
     world["hide"] = {3}
     with pytest.raises(DataError, match="merged or renamed"):
         world["m"]().plan()
@@ -110,9 +135,16 @@ def test_goal_near_warning(world):
 def test_cost_search_finds_first_last_and_missing(monkeypatch):
     names = [f"Fund {i:03d}" for i in range(50)]
     pages = [names[i:i + 7] for i in range(0, 50, 7)]
-    page = lambda month, n: dict(meta=dict(pageCount=len(pages)), data=[
-        dict(Scheme_Name=x, TER_Date=d, D_TER=t) for x in pages[n - 1] for d, t in (("2026-12-01", "9"), ("2026-12-31", "0.5"))])
+    page = lambda month, n: dict(
+        meta=dict(pageCount=len(pages)),
+        data=[
+            dict(Scheme_Name=x, TER_Date=d, D_TER=t)
+            for x in pages[n - 1]
+            for d, t in (("2026-12-01", "9"), ("2026-12-31", "0.5"))
+        ],
+    )
     monkeypatch.setattr(amfi, "_ter_page", page)
+    monkeypatch.setattr(amfi, "_ter_fallback", lambda on, kind="ter": {})
     amfi.cost.cache_clear()
     assert [amfi.cost(n, DAY) for n in ("Fund 000", "Fund 049", "Fund 023")] == [0.5] * 3
     assert amfi.cost("Fund 023b", DAY) is None
@@ -120,4 +152,10 @@ def test_cost_search_finds_first_last_and_missing(monkeypatch):
 
 
 def test_rupee_grouping():
-    assert [report.rupees(x) for x in (0, 999, 25000, 1234567, -150000)] == ["₹0", "₹999", "₹25,000", "₹12,34,567", "-₹1,50,000"]
+    assert [report.rupees(x) for x in (0, 999, 25000, 1234567, -150000)] == [
+        "₹0",
+        "₹999",
+        "₹25,000",
+        "₹12,34,567",
+        "-₹1,50,000",
+    ]

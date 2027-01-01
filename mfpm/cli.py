@@ -1,10 +1,14 @@
 """Commands:
 
-    python -m mfpm plan [--amount 25000]            what to buy this month
-    python -m mfpm confirm 2027-01 --on 2027-01-05  record that month's plan as bought
+    python -m mfpm plan [--amount 25000]                     what to buy this month
+    python -m mfpm confirm 2027-01 --on 2027-01-05           record that month's plan as bought
     python -m mfpm record gold 119788 buy 5000 --on 2027-01-05 [--units 133.5]
-    python -m mfpm choose midcap 147622             use this fund for future purchases
-    python -m mfpm review                           yearly check of every fund held
+    python -m mfpm choose midcap 147622                      use this fund for future purchases
+    python -m mfpm review                                    yearly check of every fund held
+    python -m mfpm harvest                                   March ₹1.25L tax-free FIFO LTCG harvest plan
+    python -m mfpm audit                                     AMC caps, style-overlap R² & tax structure audit
+    python -m mfpm import-cas statement.pdf --password PASS [--apply]
+    python -m mfpm backtest [--years 7]                      post-tax historical replay vs Nifty 50
 """
 
 from __future__ import annotations
@@ -39,6 +43,16 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("sleeve")
     a.add_argument("code", type=int)
     sub.add_parser("review")
+    sub.add_parser("harvest")
+    sub.add_parser("audit")
+    a = sub.add_parser("import-cas")
+    a.add_argument("pdf")
+    a.add_argument("--password", default="")
+    a.add_argument("--apply", action="store_true")
+    a = sub.add_parser("backtest")
+    a.add_argument("--years", type=int, default=7)
+    a.add_argument("--no-harvest", action="store_true")
+
     args = ap.parse_args(argv)
     try:
         cfg = config.load()
@@ -56,8 +70,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Recorded {r['type']} {report.rupees(r['amount'])} in {r['name']}: {r['units']:.3f} units")
         elif args.cmd == "choose":
             print(f"Future {args.sleeve} purchases will go to {m.set_choice(args.sleeve, args.code)}.")
-        else:
+        elif args.cmd == "review":
             print(report.yearly(m.review(), cfg))
+        elif args.cmd == "harvest":
+            print(report.harvest_report(m.harvest()))
+        elif args.cmd == "audit":
+            print(report.audit_report(m.audit()))
+        elif args.cmd == "import-cas":
+            print(report.cas_report(m.import_cas(args.pdf, args.password, apply=args.apply)))
+        elif args.cmd == "backtest":
+            print(report.backtest_report(m.backtest(years=args.years, harvest=not args.no_harvest)))
     except DataError as e:
         print(f"Stopped: {e}", file=sys.stderr)
         return 1

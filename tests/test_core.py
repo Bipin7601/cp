@@ -47,7 +47,7 @@ def test_amount_below_minimum_is_refused():
 
 
 def test_drift_reports_only_outside_band(cfg):
-    ok = {"nifty50": 35, "next50": 10, "midcap": 25, "smallcap": 10, "gold": 14, "debt": 6}
+    ok = {"nifty50": 45, "midcap": 25, "smallcap": 10, "gold": 14, "arbitrage": 6}
     assert allocate.drift(ok, cfg) == []
     off = dict(ok, gold=40)
     hits = {d["asset"]: d for d in allocate.drift(off, cfg)}
