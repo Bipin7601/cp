@@ -1,0 +1,85 @@
+# Every number the portfolio manager uses. Change a number here, never in code.
+
+monthly_amount: 25000        # INR invested each month
+min_purchase: 500            # never suggest a purchase smaller than this
+round_to: 100
+goal_year: null              # year the money is needed; a warning appears within 5 years of it
+tax_slab_pct: 30             # your income tax slab, used for debt and short-held gold
+
+benchmark_code: 120716       # UTI Nifty 50 Index Fund, direct growth: "what if I had just done this?"
+
+drift_band_pct: 7.5          # flag when equity, gold or debt is this many points off target
+max_nav_age_days: 6          # refuse to run on older prices
+
+# rule: tracking = smallest shortfall against the benchmark (funds that copy the same thing)
+#       cheapest = lowest cost among funds that pass the size and history checks
+sleeves:
+  nifty50:
+    label: Nifty 50 index
+    target_pct: 35
+    asset: equity
+    rule: tracking
+    source: {category: 5, sub_category: 38}
+    benchmark: NIFTY 50 TRI
+    exclude: [ELSS, ETF]
+    min_size_cr: 1000
+  next50:
+    label: Nifty Next 50 index
+    target_pct: 10
+    asset: equity
+    rule: tracking
+    source: {category: 5, sub_category: 38}
+    benchmark: NIFTY NEXT 50 TRI
+    exclude: [ELSS, ETF]
+    min_size_cr: 1000
+  midcap:
+    label: Midcap index
+    target_pct: 25
+    asset: equity
+    rule: tracking
+    source: {category: 5, sub_category: 38}
+    benchmark: NIFTY MIDCAP 150 TRI
+    exclude: [ELSS, ETF]
+    min_size_cr: 1000
+  smallcap:
+    label: Small cap (active)
+    target_pct: 10
+    asset: equity
+    rule: cheapest
+    source: {category: 1, sub_category: 6}
+    min_size_cr: 2000
+    max_size_cr: 50000       # very large small-cap funds struggle to buy small companies
+    must_beat_benchmark_years: [5, 10]
+  gold:
+    label: Gold
+    target_pct: 10
+    asset: gold
+    rule: tracking
+    source: {category: 5, sub_category: 39}
+    benchmark: GOLD INDEX
+    exclude: [ETF EXCHANGE]
+    min_size_cr: 1000
+  debt:
+    label: Corporate bond
+    target_pct: 10
+    asset: debt
+    rule: cheapest
+    source: {category: 2, sub_category: 23}
+    min_size_cr: 5000
+    must_beat_benchmark_years: []
+
+review:
+  tracking_lag_pct: 0.25     # flag an index or gold fund lagging the best one by more than this a year
+  active_trail_years: [3, 5] # flag an active fund behind its benchmark over all of these
+  max_payback_years: 3       # only suggest selling if the gain repays the tax within this time
+
+# Rates for 2026-27 from published guides. Confirm with a tax adviser before any sale.
+tax:
+  equity_ltcg_pct: 12.5
+  equity_stcg_pct: 20
+  equity_ltcg_exempt: 125000
+  equity_long_months: 12
+  gold_ltcg_pct: 12.5
+  gold_long_months: 24
+  cess_pct: 4
+  exit_load_pct: 1           # assumed for units held under 12 months; check the fund's own page
